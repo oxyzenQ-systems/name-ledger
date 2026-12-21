@@ -1,6 +1,6 @@
 # AXP1 — append-only, externally-anchored provenance, level 1
 
-AXP1 is the integrity standard implemented by `scripts/AXP1-guard`. It defines what the name-ledger repository proves, what it deliberately does not claim, and the checks the guard performs. Level 1 is the minimum bar: append-only records, hash-chained batches, SHA-256 manifests, OpenTimestamps anchoring, and owner GPG attestation.
+Architect eXecution Protocol 1 (AXP1) is the integrity standard implemented by `scripts/AXP1-guard`. It defines what the name-ledger repository proves, what it deliberately does not claim, and the checks the guard performs. Level 1 is the minimum bar: append-only records, hash-chained batches, SHA-256 manifests, OpenTimestamps anchoring, and owner GPG attestation.
 
 ## Claims and non-claims
 
