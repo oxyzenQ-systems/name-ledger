@@ -151,9 +151,17 @@ def lint_paths(paths):
     return violations, checked
 
 
+EXCLUDED_PARTS = {".git", "venv", "__pycache__", "node_modules"}
+
+
+def _lintable(path):
+    """Skip tooling trees (.git, dot-directories, virtualenvs, caches): never ledger content."""
+    return not any(part.startswith(".") or part in EXCLUDED_PARTS for part in path.parts)
+
+
 def default_paths(root):
-    """All markdown files in the repository, excluding the .git directory."""
-    return sorted(p for p in root.rglob("*.md") if ".git" not in p.parts)
+    """All ledger markdown in the repository, excluding tooling directories."""
+    return sorted(p for p in root.rglob("*.md") if _lintable(p))
 
 
 def main(argv=None):
@@ -166,7 +174,7 @@ def main(argv=None):
     paths = []
     for target in targets:
         if target.is_dir():
-            paths.extend(sorted(p for p in target.rglob("*.md") if ".git" not in p.parts))
+            paths.extend(sorted(p for p in target.rglob("*.md") if _lintable(p)))
         else:
             paths.append(target)
     violations, checked = lint_paths(paths)

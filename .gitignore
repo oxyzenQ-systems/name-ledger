@@ -1,6 +1,8 @@
-# Python bytecode caches
+# Python bytecode caches and virtual environments
 __pycache__/
 *.py[cod]
+.venv/
+venv/
 
 # OpenTimestamps client backups
 *.ots.bak
