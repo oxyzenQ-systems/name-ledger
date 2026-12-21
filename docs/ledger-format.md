@@ -64,8 +64,9 @@ An adopted name must not appear in `internal/known-names.md` before the adoption
 A manifest is a text file in sha256sum format with exactly two spaces between the digest and the path, LF line endings, and a trailing newline. Lines are sorted by path. A manifest covers exactly:
 
 1. its own batch file `ledger/ledger-NNN.md`,
-2. every file under `screening/` at the time the manifest is committed, and
-3. `internal/known-names.md`.
+2. every file under `screening/` at the time the manifest is committed,
+3. `internal/known-names.md`, and
+4. from batch 002 onward, every file under `keys/` at the time the manifest is committed, so the pinned fingerprint and the owner public key are part of the anchored provenance.
 
 Build a manifest with the guard's `manifest` mode or any sha256sum-compatible tool; the guard accepts any file that satisfies the coverage and format rules.
 
@@ -75,4 +76,6 @@ The receipt is produced by `ots stamp ledger/manifest-NNN.sha256` and stored at 
 
 ## Owner attestation `ledger/ledger-NNN.md.sig`
 
-The owner produces the detached signature with `gpg --detach-sign --armor` and stores it next to the batch file. The verifying public key lives at `keys/owner.pub.asc`. The guard verifies each signature against that key. Until a signature exists, the batch is reported as pending owner attestation, which is an allowed state in the default mode and a failure in `--strict` mode.
+The owner produces the detached signature with `gpg --detach-sign --armor` and stores it next to the batch file. The verifying public key lives at `keys/owner.pub.asc`, and the pinned primary fingerprint lives at `keys/owner-fingerprint.txt`. The guard verifies each signature against that key and requires the signing key's actual primary fingerprint, read from GPG machine-readable status output, to equal the pinned value; a cryptographically valid signature from any other key is rejected. Until a signature exists, the batch is reported as pending owner attestation, which is an allowed state in the default mode and a failure in `--strict` mode.
+
+Both files under `keys/` are append-only: they may be added, never modified or deleted. A future key rotation introduces a new pin file with a documented standard update rather than rewriting the existing one.

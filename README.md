@@ -14,10 +14,10 @@ Candidate invented names are screened against public evidence before the owner a
 | `ots/` | OpenTimestamps receipts for the manifests |
 | `screening/` | Screening evidence: reviews, API observations, search extracts |
 | `internal/` | Owner-declared known names excluded from new batches |
-| `keys/` | Owner GPG public key used for attestation verification |
+| `keys/` | Pinned owner GPG fingerprint and public key used for attestation verification |
 | `scripts/` | Screening, integrity guard, markdown lint, mutation tests |
 | `tests/` | Unit tests |
-| `docs/` | AXP1 standard, ledger format, operations runbook |
+| `docs/` | AXP1 standard, ledger format, operations runbook, corrections log |
 
 ## Quick start
 
@@ -30,9 +30,9 @@ Read [docs/operations.md](docs/operations.md) for the full runbook, [docs/axp1.m
 
 ## Integrity model
 
-- Ledger batches, manifests, and evidence files are append-only. `scripts/AXP1-guard` fails if any of them changes after it is committed.
+- Ledger batches, manifests, evidence files, and the pinned owner fingerprint are append-only. `scripts/AXP1-guard` fails if any of them is modified or deleted after it is committed, including delete-and-restore.
 - Each batch records the SHA-256 of the previous batch, forming a hash chain rooted in the first batch.
-- Each manifest is OpenTimestamps-stamped. Upgraded receipts are verified against Bitcoin block headers; pending receipts are reported as pending and never claimed as confirmed.
-- The owner's GPG detached signature is the final attestation step. The agent never holds the owner private key.
+- Each manifest is OpenTimestamps-stamped. Upgraded receipts are checked against the Merkle root reported by the configured public block explorer; pending receipts are reported as pending and never claimed as confirmed. Independent full-chain proof-of-work validation is out of scope; see the AXP1 trust boundaries.
+- The owner's GPG detached signature is the final attestation step. The guard only accepts signatures whose primary key fingerprint equals the pinned value in `keys/owner-fingerprint.txt`. The agent never holds the owner private key, and commit `Signed-off-by` trailers are developer sign-offs, not cryptographic signatures.
 
 The ledger does not claim global name availability, trademark clearance, or legal rights. It records what the recorded evidence showed at the recorded times.

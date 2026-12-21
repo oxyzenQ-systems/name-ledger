@@ -51,11 +51,11 @@ ots upgrade ots/manifest-001.sha256.ots
 scripts/AXP1-guard status
 ```
 
-Commit the upgraded receipt once it carries a Bitcoin attestation. The guard verifies upgraded receipts against Bitcoin block headers fetched from a public explorer; pass `--header-source` to use a different one. Report pending receipts as pending. Never describe a pending receipt as Bitcoin-confirmed.
+Commit the upgraded receipt once it carries a Bitcoin attestation. The guard checks the receipt commitment against the Merkle root reported by a public explorer; it does not independently validate the full chain, proof of work, or cumulative work. Pass `--header-source` to use a different, trusted node or explorer. Report pending receipts as pending. Never describe a pending receipt as Bitcoin-confirmed.
 
 ## Owner attestation
 
-The owner performs this step locally with the private GPG key. The agent never holds that key.
+The owner performs this step locally with the private GPG key. The agent never holds that key. The signing key's primary fingerprint must equal the pinned value in `keys/owner-fingerprint.txt`; confirm it with `gpg --list-public-keys --with-fingerprint` before exporting.
 
 ```sh
 gpg --detach-sign --armor --output ledger/ledger-001.md.sig ledger/ledger-001.md
@@ -63,11 +63,13 @@ gpg --export --armor > keys/owner.pub.asc
 scripts/AXP1-guard verify --strict
 ```
 
-`--strict` requires every batch to carry a verified signature and every receipt to carry a verified Bitcoin attestation. It is the final sign-off gate.
+The guard rejects the exported key or any signature whose actual primary fingerprint differs from the pinned value. `--strict` requires every batch to carry a verified signature and every receipt to carry a verified Bitcoin attestation. It is the final sign-off gate.
 
 ## Branch and history policy
 
 Only `main` exists. Repository rulesets forbid deletions and non-fast-forward pushes, and require the `build.sh check-all -q` check plus a pull request for most actors; repository admins can bypass the pull-request requirement for direct pushes. Never force-push, never rewrite published history, and keep history linear: the guard rejects merge commits. Work directly against `origin/main`, one coherent task per commit.
+
+A `Signed-off-by` trailer is a developer sign-off, not a cryptographic signature. Agent commits are not GPG-signed by the owner, and the trailer never substitutes for the detached GPG attestation over a ledger batch.
 
 ## CI
 

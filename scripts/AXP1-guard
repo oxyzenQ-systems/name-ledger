@@ -353,8 +353,30 @@ def verify_receipt(receipt_path, manifest_path, header_source=DEFAULT_HEADER_SOU
 # GPG helpers
 # ---------------------------------------------------------------------------
 
-def gpg_verify_signature(key_path, signature_path, file_path, timeout=30):
-    """Verify a detached GPG signature against the owner key. Returns (ok, detail)."""
+def primary_fingerprint_from_status(status_output):
+    """Extract the primary key fingerprint from gpg --status-fd output."""
+    for line in status_output.split("\n"):
+        if line.startswith("[GNUPG:] VALIDSIG "):
+            tokens = line.split()[2:]
+            for token in reversed(tokens):
+                if re.fullmatch(r"[0-9A-Fa-f]{40}", token):
+                    return token.upper()
+    return None
+
+
+def read_owner_fingerprint(root):
+    """Return the pinned owner fingerprint. Raises ValueError on a malformed pin."""
+    path = root / "keys" / "owner-fingerprint.txt"
+    if not path.is_file():
+        return None
+    value = path.read_text(encoding="utf-8").strip()
+    if not re.fullmatch(r"[0-9A-Fa-f]{40}", value):
+        raise ValueError("keys/owner-fingerprint.txt is not a 40-hex-character fingerprint")
+    return value.upper()
+
+
+def gpg_imported_primary_fingerprints(key_path, timeout=30):
+    """Import a public key file into a temporary home; return its primary fingerprints."""
     gpg = shutil.which("gpg")
     if gpg is None:
         raise GuardEnvironmentError("gpg is not installed")
@@ -366,13 +388,57 @@ def gpg_verify_signature(key_path, signature_path, file_path, timeout=30):
             capture_output=True, text=True, env=environment, timeout=timeout,
         )
         if imported.returncode != 0:
-            return False, "key import failed: %s" % imported.stderr.strip()
-        verified = subprocess.run(
-            [gpg, "--homedir", home, "--batch", "--verify", str(signature_path), str(file_path)],
+            raise GuardEnvironmentError("cannot import public key %s" % key_path)
+        listed = subprocess.run(
+            [gpg, "--homedir", home, "--batch", "--list-public-keys", "--with-colons",
+             "--fingerprint"],
             capture_output=True, text=True, env=environment, timeout=timeout,
         )
-        detail = verified.stderr.strip().splitlines()
-        return verified.returncode == 0, detail[-1] if detail else "gpg accepted the signature"
+    primaries = set()
+    expecting_primary = False
+    for line in listed.stdout.split("\n"):
+        if line.startswith("pub:"):
+            expecting_primary = True
+        elif line.startswith("fpr:") and expecting_primary:
+            for token in line.split(":"):
+                if re.fullmatch(r"[0-9A-Fa-f]{40}", token):
+                    primaries.add(token.upper())
+                    break
+            expecting_primary = False
+    return primaries
+
+
+def gpg_verify_signature(key_path, signature_path, file_path, expected_fingerprint, timeout=30):
+    """Verify a detached GPG signature against the pinned owner key. Returns (ok, detail)."""
+    gpg = shutil.which("gpg")
+    if gpg is None:
+        raise GuardEnvironmentError("gpg is not installed")
+    if not expected_fingerprint:
+        return False, "no pinned owner fingerprint is recorded"
+    with tempfile.TemporaryDirectory() as home:
+        os.chmod(home, 0o700)
+        environment = dict(os.environ, GNUPGHOME=home)
+        imported = subprocess.run(
+            [gpg, "--homedir", home, "--batch", "--import", str(key_path)],
+            capture_output=True, text=True, env=environment, timeout=timeout,
+        )
+        if imported.returncode != 0:
+            return False, "key import failed: %s" % imported.stderr.strip()
+        verified = subprocess.run(
+            [gpg, "--homedir", home, "--batch", "--status-fd", "1", "--verify",
+             str(signature_path), str(file_path)],
+            capture_output=True, text=True, env=environment, timeout=timeout,
+        )
+    detail_lines = verified.stderr.strip().splitlines()
+    detail = detail_lines[-1] if detail_lines else "gpg rejected the signature"
+    if verified.returncode != 0:
+        return False, detail
+    actual = primary_fingerprint_from_status(verified.stdout)
+    if actual is None:
+        return False, "no valid signature status was produced"
+    if actual != expected_fingerprint.upper():
+        return False, "signature key fingerprint %s does not match the pinned owner fingerprint" % actual
+    return True, "signature by pinned owner key %s" % actual
 
 
 # ---------------------------------------------------------------------------
@@ -397,8 +463,24 @@ def is_ancestor(root, commit):
     ).returncode == 0
 
 
+PROTECTED_PREFIXES = ("ledger/", "screening/", "internal/", "keys/")
+
+
+def historical_paths(root):
+    """Return every path that ever existed under the protected prefixes."""
+    output = git(root, "log", "--format=%H", "--name-only", "--no-renames", "HEAD", "--",
+                 *PROTECTED_PREFIXES)
+    paths = set()
+    for line in output.split("\n"):
+        line = line.strip()
+        if not line or re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", line):
+            continue
+        paths.add(line)
+    return paths
+
+
 def history_violations(root, tracked_paths):
-    """Check I1 and I2: linear history and immutable committed files."""
+    """Check I1 and I2: linear history, immutable and never-deleted files."""
     violations = []
     if git(root, "rev-list", "--merges", "HEAD").strip():
         violations.append("history contains merge commits")
@@ -416,6 +498,11 @@ def history_violations(root, tracked_paths):
             blobs.add(completed.stdout.strip())
         if len(blobs) > 1:
             violations.append("%s was modified across history" % path)
+    for path in sorted(historical_paths(root)):
+        deletions = git(root, "log", "--format=%H", "--diff-filter=D", "--no-renames",
+                        "HEAD", "--", path).strip()
+        if deletions:
+            violations.append("protected file %s was deleted in history" % path)
     return violations
 
 
@@ -513,7 +600,7 @@ def verify(root, strict=False, allow_dirty=False, header_source=DEFAULT_HEADER_S
     if allow_dirty:
         section("I1/I2", "history linear and immutable", [])
     else:
-        tracked = [line for line in git(root, "ls-files", "ledger/", "screening/", "internal/").split("\n") if line]
+        tracked = [line for line in git(root, "ls-files", *PROTECTED_PREFIXES).split("\n") if line]
         section("I1/I2", "history linear and immutable", history_violations(root, tracked))
 
     batches, batch_violation_list = collect_batches(root, allow_dirty)
@@ -568,6 +655,23 @@ def verify(root, strict=False, allow_dirty=False, header_source=DEFAULT_HEADER_S
     attestation_violations = []
     signatures = {}
     key_path = root / "keys" / "owner.pub.asc"
+    try:
+        pinned = read_owner_fingerprint(root)
+    except ValueError as error:
+        attestation_violations.append(str(error))
+        pinned = None
+    if pinned is None:
+        attestation_violations.append("keys/owner-fingerprint.txt is missing")
+    elif key_path.exists():
+        try:
+            primaries = gpg_imported_primary_fingerprints(key_path)
+        except GuardEnvironmentError as error:
+            attestation_violations.append("keys/owner.pub.asc: %s" % error)
+            primaries = set()
+        if pinned not in primaries:
+            attestation_violations.append("keys/owner.pub.asc does not contain the pinned owner key")
+        else:
+            report("[I11] owner public key matches the pinned fingerprint")
     for batch in batches:
         number = batch["number"]
         sig_path = root / "ledger" / ("ledger-%03d.md.sig" % number)
@@ -576,7 +680,7 @@ def verify(root, strict=False, allow_dirty=False, header_source=DEFAULT_HEADER_S
                 attestation_violations.append("signature ledger-%03d.md.sig exists but keys/owner.pub.asc is missing" % number)
                 signatures[number] = False
             else:
-                ok, detail = gpg_verify_signature(key_path, sig_path, sig_path.with_suffix(""))
+                ok, detail = gpg_verify_signature(key_path, sig_path, sig_path.with_suffix(""), pinned)
                 signatures[number] = ok
                 if ok:
                     report("[I11] ledger-%03d.md: owner signature verified" % number)
@@ -629,6 +733,8 @@ def verify(root, strict=False, allow_dirty=False, header_source=DEFAULT_HEADER_S
                 required = set(tree_files(root, introduction, "screening/"))
                 if "internal/known-names.md" in tree_files(root, introduction, "internal/"):
                     required.add("internal/known-names.md")
+                if number >= 2:
+                    required.update(tree_files(root, introduction, "keys/"))
                 if (root / batch_relative).is_file():
                     required.add(batch_relative)
                 missing = required - listed
@@ -717,6 +823,12 @@ def build_manifest(root, number):
     known = root / "internal" / "known-names.md"
     if known.is_file():
         paths.append(known.relative_to(root).as_posix())
+    if number >= 2:
+        keys = root / "keys"
+        if keys.is_dir():
+            paths.extend(
+                path.relative_to(root).as_posix() for path in sorted(keys.rglob("*")) if path.is_file()
+            )
     lines = []
     for relative in sorted(paths):
         lines.append("%s  %s" % (sha256_bytes((root / relative).read_bytes()), relative))

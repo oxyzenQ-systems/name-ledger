@@ -365,6 +365,33 @@ class Axp1PureTests(unittest.TestCase):
         self.assertTrue(violations)
         self.assertEqual(state, "unreadable")
 
+    def test_primary_fingerprint_from_status(self):
+        primary = "42A3798A67CAA831A6B3A9269877FF11433117A3"
+        subkey = "0123456789ABCDEF0123456789ABCDEF01234567"
+        direct = "[GNUPG:] VALIDSIG %s 2026-12-21 1700000000 0 4 0 1 10 00 %s\n" % (primary, primary)
+        by_subkey = "[GNUPG:] VALIDSIG %s 2026-12-21 1700000000 0 4 0 1 10 00 %s\n" % (subkey, primary)
+        lowercase = "[GNUPG:] VALIDSIG %s 2026-12-21 1700000000 0 4 0 1 10 00 %s\n" % (
+            subkey.lower(), primary.lower())
+        self.assertEqual(guard.primary_fingerprint_from_status(direct), primary)
+        self.assertEqual(guard.primary_fingerprint_from_status(by_subkey), primary)
+        self.assertEqual(guard.primary_fingerprint_from_status(lowercase), primary)
+        self.assertIsNone(guard.primary_fingerprint_from_status("[GNUPG:] NODATA 1\n"))
+        self.assertIsNone(guard.primary_fingerprint_from_status("[GNUPG:] BADSIG\n"))
+
+    def test_read_owner_fingerprint(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "keys").mkdir()
+            self.assertIsNone(guard.read_owner_fingerprint(root))
+            pin = root / "keys" / "owner-fingerprint.txt"
+            pin.write_text("42A3798A67CAA831A6B3A9269877FF11433117A3\n", encoding="utf-8")
+            self.assertEqual(
+                guard.read_owner_fingerprint(root), "42A3798A67CAA831A6B3A9269877FF11433117A3"
+            )
+            pin.write_text("not-a-fingerprint\n", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                guard.read_owner_fingerprint(root)
+
 
 def build_repository(path, batches=(BATCH_TEMPLATE,), review=REVIEW, known=KNOWN_NAMES):
     """Create a committed fixture repository and return its root Path."""
@@ -374,10 +401,11 @@ def build_repository(path, batches=(BATCH_TEMPLATE,), review=REVIEW, known=KNOWN
         (root / directory).mkdir(exist_ok=True)
     (root / "screening" / "review-2026-12-20.md").write_text(review, encoding="utf-8")
     (root / "internal" / "known-names.md").write_text(known, encoding="utf-8")
+    (root / "keys" / "owner-fingerprint.txt").write_text("A" * 40 + "\n", encoding="utf-8")
     subprocess.run(["git", "-C", str(root), "init", "-q"], check=True, timeout=30)
     subprocess.run(["git", "-C", str(root), "config", "user.name", "fixture"], check=True, timeout=30)
     subprocess.run(["git", "-C", str(root), "config", "user.email", "fixture@example.invalid"], check=True, timeout=30)
-    subprocess.run(["git", "-C", str(root), "add", "screening", "internal"], check=True, timeout=30)
+    subprocess.run(["git", "-C", str(root), "add", "screening", "internal", "keys"], check=True, timeout=30)
     subprocess.run(["git", "-C", str(root), "commit", "-qm", "evidence"], check=True, timeout=30)
     base = subprocess.run(
         ["git", "-C", str(root), "rev-parse", "HEAD"], capture_output=True, text=True, check=True, timeout=30,
@@ -510,42 +538,128 @@ class Axp1IntegrationTests(unittest.TestCase):
                 "internal/known-names.md", "ledger/ledger-001.md", "screening/review-2026-12-20.md",
             ]))
 
+    @staticmethod
+    def make_key(tmp, name):
+        """Generate an ephemeral signing key. Returns (public_key_path, primary_fingerprint)."""
+        home = Path(tmp) / ("home-" + name)
+        home.mkdir()
+        home.chmod(0o700)
+        environment = dict(os.environ, GNUPGHOME=str(home))
+        generated = subprocess.run(
+            ["gpg", "--homedir", str(home), "--batch", "--yes", "--pinentry-mode", "loopback",
+             "--passphrase", "", "--quick-gen-key",
+             "Fixture %s <%s@fixture.invalid>" % (name, name),
+             "ed25519", "sign", "0"],
+            capture_output=True, text=True, env=environment, timeout=90,
+        )
+        assert generated.returncode == 0, generated.stderr
+        public = Path(tmp) / (name + ".pub.asc")
+        public.write_bytes(subprocess.run(
+            ["gpg", "--homedir", str(home), "--batch", "--armor", "--export"],
+            capture_output=True, env=environment, timeout=30,
+        ).stdout)
+        listed = subprocess.run(
+            ["gpg", "--homedir", str(home), "--batch", "--with-colons", "--fingerprint"],
+            capture_output=True, text=True, env=environment, timeout=30,
+        )
+        fingerprint = None
+        expecting = False
+        for line in listed.stdout.split("\n"):
+            if line.startswith("pub:"):
+                expecting = True
+            elif line.startswith("fpr:") and expecting:
+                fingerprint = line.split(":")[9].upper()
+                expecting = False
+        assert fingerprint and len(fingerprint) == 40, listed.stdout
+        return home, public, fingerprint
+
+    def detached_sign(self, home, target, signature_path):
+        signed = subprocess.run(
+            ["gpg", "--homedir", str(home), "--batch", "--yes", "--pinentry-mode", "loopback",
+             "--passphrase", "", "--detach-sign", "--armor",
+             "--output", str(signature_path), str(target)],
+            capture_output=True, text=True, env=dict(os.environ, GNUPGHOME=str(home)), timeout=30,
+        )
+        self.assertEqual(signed.returncode, 0, signed.stderr)
+
     def test_gpg_signature_roundtrip(self):
         if not guard.shutil.which("gpg"):
             self.skipTest("gpg is not installed")
         with tempfile.TemporaryDirectory() as tmp:
-            home = Path(tmp) / "gpg"
-            home.mkdir()
-            home.chmod(0o700)
-            environment = dict(os.environ, GNUPGHOME=str(home))
-            generated = subprocess.run(
-                ["gpg", "--homedir", str(home), "--batch", "--yes", "--pinentry-mode", "loopback",
-                 "--passphrase", "", "--quick-gen-key", "Fixture Owner <owner@fixture.invalid>",
-                 "ed25519", "sign", "0"],
-                capture_output=True, text=True, env=environment, timeout=90,
-            )
-            self.assertEqual(generated.returncode, 0, generated.stderr)
-            key = Path(tmp) / "owner.pub.asc"
-            key.write_bytes(subprocess.run(
-                ["gpg", "--homedir", str(home), "--batch", "--armor", "--export"],
-                capture_output=True, env=environment, timeout=30,
-            ).stdout)
+            home, key, fingerprint = self.make_key(tmp, "owner")
             signed = Path(tmp) / "ledger-001.md"
             signed.write_text(BATCH_TEMPLATE % {"base": "0" * 40}, encoding="utf-8")
             signature = Path(tmp) / "ledger-001.md.sig"
-            signed_run = subprocess.run(
-                ["gpg", "--homedir", str(home), "--batch", "--yes", "--pinentry-mode", "loopback",
-                 "--passphrase", "", "--detach-sign", "--armor",
-                 "--output", str(signature), str(signed)],
-                capture_output=True, text=True, env=environment, timeout=30,
-            )
-            self.assertEqual(signed_run.returncode, 0, signed_run.stderr)
-            ok, detail = guard.gpg_verify_signature(key, signature, signed)
+            self.detached_sign(home, signed, signature)
+            ok, detail = guard.gpg_verify_signature(key, signature, signed, fingerprint)
             self.assertTrue(ok, detail)
             tampered = Path(tmp) / "tampered.md"
             tampered.write_text("changed", encoding="utf-8")
-            ok, detail = guard.gpg_verify_signature(key, signature, tampered)
+            ok, detail = guard.gpg_verify_signature(key, signature, tampered, fingerprint)
             self.assertFalse(ok)
+
+    def test_gpg_signature_from_other_key_is_rejected(self):
+        if not guard.shutil.which("gpg"):
+            self.skipTest("gpg is not installed")
+        with tempfile.TemporaryDirectory() as tmp:
+            home_owner, key_owner, fingerprint_owner = self.make_key(tmp, "owner")
+            home_attacker, key_attacker, fingerprint_attacker = self.make_key(tmp, "attacker")
+            signed = Path(tmp) / "ledger-001.md"
+            signed.write_text(BATCH_TEMPLATE % {"base": "0" * 40}, encoding="utf-8")
+            signature = Path(tmp) / "ledger-001.md.sig"
+            self.detached_sign(home_attacker, signed, signature)
+            ok, detail = guard.gpg_verify_signature(key_attacker, signature, signed, fingerprint_owner)
+            self.assertFalse(ok)
+            self.assertIn("does not match the pinned owner fingerprint", detail)
+            self.assertIn(fingerprint_attacker, detail)
+
+    def test_gpg_verify_without_pin_is_rejected(self):
+        if not guard.shutil.which("gpg"):
+            self.skipTest("gpg is not installed")
+        with tempfile.TemporaryDirectory() as tmp:
+            home, key, fingerprint = self.make_key(tmp, "owner")
+            signed = Path(tmp) / "ledger-001.md"
+            signed.write_text("content", encoding="utf-8")
+            signature = Path(tmp) / "ledger-001.md.sig"
+            self.detached_sign(home, signed, signature)
+            ok, detail = guard.gpg_verify_signature(key, signature, signed, None)
+            self.assertFalse(ok)
+            self.assertIn("no pinned owner fingerprint", detail)
+
+    def test_gpg_imported_primary_fingerprints(self):
+        if not guard.shutil.which("gpg"):
+            self.skipTest("gpg is not installed")
+        with tempfile.TemporaryDirectory() as tmp:
+            home, key, fingerprint = self.make_key(tmp, "owner")
+            self.assertIn(fingerprint, guard.gpg_imported_primary_fingerprints(key))
+            self.assertNotIn("B" * 40, guard.gpg_imported_primary_fingerprints(key))
+
+    def test_deleted_protected_file_is_detected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self.make_valid_repo(tmp)
+            extra = root / "screening" / "extra-evidence.md"
+            extra.write_text("# Extra\n\n| a | b |\n| --- | --- |\n| x | y |\n", encoding="utf-8")
+            commit_all(root, "add extra evidence")
+            extra.unlink()
+            commit_all(root, "delete extra evidence")
+            result = self.run_guard(root)
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("protected file screening/extra-evidence.md was deleted in history", result.stdout)
+
+    def test_readded_after_deletion_still_detected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self.make_valid_repo(tmp)
+            extra = root / "screening" / "extra-evidence.md"
+            content = "# Extra\n\n| a | b |\n| --- | --- |\n| x | y |\n"
+            extra.write_text(content, encoding="utf-8")
+            commit_all(root, "add extra evidence")
+            extra.unlink()
+            commit_all(root, "delete extra evidence")
+            extra.write_text(content, encoding="utf-8")
+            commit_all(root, "restore extra evidence")
+            result = self.run_guard(root)
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("was deleted in history", result.stdout)
 
 
 if __name__ == "__main__":
