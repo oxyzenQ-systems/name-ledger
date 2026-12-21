@@ -171,8 +171,8 @@ def validate_batch(batch, previous_hash):
             violations.append("previous batch hash is not 64 hex characters")
         elif previous_hash is not None and header["Previous batch SHA-256"] != previous_hash:
             violations.append("recorded previous hash does not match the previous batch file")
-    if not re.fullmatch(r"[0-9a-f]{40}", header["Git base commit"]):
-        violations.append("git base commit is not 40 hex characters")
+    if not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", header["Git base commit"]):
+        violations.append("git base commit is not a full commit hash")
     if header["Status"] != "recorded":
         violations.append("status %s is not 'recorded'" % header["Status"])
     if header["Attestation"] != "owner GPG (ledger/ledger-%03d.md.sig)" % number:

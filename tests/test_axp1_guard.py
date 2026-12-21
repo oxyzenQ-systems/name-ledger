@@ -185,7 +185,11 @@ class Axp1PureTests(unittest.TestCase):
         batch = self.parse_batch()
         batch["header"]["Git base commit"] = "not-a-commit"
         violations = guard.validate_batch(batch, None)
-        self.assertTrue(any("git base commit is not 40 hex characters" in v for v in violations))
+        self.assertTrue(any("git base commit is not a full commit hash" in v for v in violations))
+
+    def test_validate_batch_accepts_sha256_base_commit(self):
+        batch = self.parse_batch(base="f" * 64)
+        self.assertEqual(guard.validate_batch(batch, None), [])
 
     def test_validate_batch_rejects_invalid_record_name(self):
         batch = self.parse_batch(

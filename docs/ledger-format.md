@@ -12,7 +12,7 @@ A batch file starts with an H1 heading `Name ledger batch NNN`, optionally follo
 | `Created (UTC)` | RFC 3339 date and time with a `Z` or `+00:00` offset |
 | `Previous batch` | `none` for batch 001, otherwise the three-digit previous batch number |
 | `Previous batch SHA-256` | `none` for batch 001, otherwise the current SHA-256 hex of the previous batch file |
-| `Git base commit` | Full 40-character commit hash that is an ancestor of the branch head when the batch is committed |
+| `Git base commit` | Full commit hash the batch builds on: 40 characters in SHA-1 repositories, 64 in SHA-256 repositories; it must be an ancestor of the branch head when the batch is committed |
 | `Source review` | Repository-relative path of the review the screening decisions come from |
 | `Attestation` | `owner GPG (ledger/ledger-NNN.md.sig)` — the signature file is added by the owner and is never part of the batch file |
 | `Status` | `recorded` when the batch is committed |

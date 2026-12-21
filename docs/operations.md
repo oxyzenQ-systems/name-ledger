@@ -31,31 +31,27 @@ Required tools: Python 3.12, Git, GPG, and `opentimestamps-client` 0.8.0. `./gat
 
    Tracked files must still be unmodified; the new batch is validated as an untracked candidate.
 
-5. Build the manifest and validate the committed state:
+5. Build the manifest, stamp it while it is still uncommitted, and validate again. A batch, its manifest, and its receipt are committed together so every pushed batch is complete:
 
    ```sh
    scripts/AXP1-guard manifest 001
-   scripts/AXP1-guard verify
+   ots stamp ledger/manifest-001.sha256
+   mv ledger/manifest-001.sha256.ots ots/manifest-001.sha256.ots
+   scripts/AXP1-guard verify --allow-dirty
    ```
 
-6. Commit the batch, manifest, and review evidence together. The commit message starts with `Internal research: night-cyberproof-1.` and ends with the owner's `Signed-off-by` trailer.
+6. Commit the batch, manifest, and receipt together. The commit message starts with `Internal research: night-cyberproof-1.` and ends with the owner's `Signed-off-by` trailer.
 
-## Anchoring a manifest
+## Upgrading a pending receipt
 
-```sh
-ots stamp ledger/manifest-001.sha256
-mv ledger/manifest-001.sha256.ots ots/manifest-001.sha256.ots
-scripts/AXP1-guard verify
-```
-
-The receipt is pending until the calendar's Bitcoin transaction confirms. Upgrade repeatedly until an upgraded receipt verifies:
+The receipt stays pending until the calendar's Bitcoin transaction confirms. Upgrade repeatedly until an upgraded receipt verifies:
 
 ```sh
 ots upgrade ots/manifest-001.sha256.ots
 scripts/AXP1-guard status
 ```
 
-The guard verifies upgraded receipts against Bitcoin block headers fetched from a public explorer; pass `--header-source` to use a different one. Report pending receipts as pending. Never describe a pending receipt as Bitcoin-confirmed.
+Commit the upgraded receipt once it carries a Bitcoin attestation. The guard verifies upgraded receipts against Bitcoin block headers fetched from a public explorer; pass `--header-source` to use a different one. Report pending receipts as pending. Never describe a pending receipt as Bitcoin-confirmed.
 
 ## Owner attestation
 
