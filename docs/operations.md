@@ -6,7 +6,7 @@ Required tools: Python 3.12, Git, GPG, and `opentimestamps-client` 0.8.0. `./gat
 
 ## Gates
 
-`./build.sh check-all -q` runs every gate in order and stops on the first failure: tool check, unit tests, mutation tests, markdown lint, and `AXP1-guard verify`. Keep local runs under two minutes; if a run exceeds that, stop it, investigate, and let CI handle the heavy lifting. The required GitHub status check is named exactly `build.sh check-all -q`, produced by the single CI job of that name.
+`./build.sh check-all -q` runs every gate in order and stops on the first failure: tool check, unit tests, mutation tests, markdown lint, and `AXP1-guard verify`. The root `build.sh` and `gate-keepers.sh` are thin wrappers; the implementations live in `gates/`. Keep local runs under two minutes; if a run exceeds that, stop it, investigate, and let CI handle the heavy lifting. The required GitHub status check is named exactly `build.sh check-all -q`, produced by the single CI job of that name.
 
 ## Screening a batch of names
 
