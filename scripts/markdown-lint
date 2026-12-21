@@ -1,0 +1,185 @@
+#!/usr/bin/env python3
+"""Lint markdown files with the repository's deterministic rules.
+
+Line length is intentionally not limited because evidence tables embed long
+URLs. The enforced rules are structural: line endings, whitespace, ATX
+heading shape and progression, fenced code blocks, table shape, and blank
+line separation around headings, tables, and fences.
+"""
+
+import argparse
+import re
+import sys
+from pathlib import Path
+
+HEADING = re.compile(r"^(#{1,6})(?: (.*))?$")
+FENCE = re.compile(r"^(```+|~~~+)")
+FENCE_LANGUAGE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9+-]*$")
+TABLE_ROW = re.compile(r"^\|.*\|$")
+TABLE_DELIMITER = re.compile(r"^\|(\s*:?-+:?\s*\|)+$")
+
+
+def check_text(text):
+    """Return a list of (line_number, rule, message) violations for one file."""
+    violations = []
+
+    def fail(line, rule, message):
+        violations.append((line, rule, message))
+
+    if text.endswith("\n\n"):
+        fail(len(text.split("\n")) - 1, "final-newline", "File ends with a blank line")
+    if not text.endswith("\n"):
+        fail(len(text.split("\n")), "final-newline", "File does not end with a single newline")
+
+    lines = text.split("\n")
+    if lines and lines[-1] == "":
+        lines = lines[:-1]
+
+    for number, line in enumerate(lines, start=1):
+        if "\r" in line:
+            fail(number, "crlf", "Line contains a carriage return")
+        if line != line.rstrip():
+            fail(number, "trailing-whitespace", "Line has trailing whitespace")
+        if "\t" in line:
+            fail(number, "tab", "Line contains a tab character")
+
+    fence = None
+    heading_levels = []
+    h1_count = 0
+    index = 0
+    while index < len(lines):
+        line = lines[index]
+        number = index + 1
+        previous = lines[index - 1] if index else ""
+        fence_match = FENCE.match(line)
+        if fence_match:
+            marker = fence_match.group(1)
+            if fence is None:
+                language = line[len(marker):].strip()
+                if not language:
+                    fail(number, "fence-language", "Opening fence has no language tag")
+                elif not FENCE_LANGUAGE.match(language):
+                    fail(number, "fence-language", "Fence language tag must be a simple identifier")
+                if previous != "":
+                    fail(number, "fence-separation", "Opening fence must be preceded by a blank line")
+                fence = marker[0] * 3
+            elif line.strip() == fence:
+                if line.rstrip() != fence:
+                    fail(number, "fence-close", "Closing fence must not have trailing content")
+                fence = None
+            else:
+                fail(number, "fence-close", "Fence opened and closed with different markers")
+            index += 1
+            continue
+        if fence is not None:
+            index += 1
+            continue
+
+        hash_run = re.match(r"^#{1,6}", line)
+        if hash_run:
+            rest = line[hash_run.end():]
+            if rest and not rest.startswith(" "):
+                fail(number, "heading-space", "Heading requires a space after the hashes")
+        heading = HEADING.match(line)
+        if heading:
+            level = len(heading.group(1))
+            title = heading.group(2)
+            if title is None or title.strip() == "":
+                fail(number, "heading-empty", "Heading has no text")
+            if heading.group(0).rstrip() != line:
+                fail(number, "heading-trailing", "Heading has trailing content after the title")
+            if level == 1:
+                h1_count += 1
+                if number != 1:
+                    fail(number, "heading-h1-position", "H1 must be the first line of the file")
+                if h1_count > 1:
+                    fail(number, "heading-h1-count", "File has more than one H1")
+            if heading_levels and level > heading_levels[-1] + 1:
+                fail(number, "heading-level", "Heading level jumps by more than one")
+            heading_levels.append(level)
+            if previous != "":
+                fail(number, "heading-separation", "Heading must be preceded by a blank line")
+            index += 1
+            continue
+
+        if line.startswith("=" * 4) or (line.startswith("-" * 4) and not TABLE_DELIMITER.match(line)):
+            if previous != "":
+                fail(number, "setext-heading", "Setext heading underline used instead of ATX")
+
+        if TABLE_ROW.match(line):
+            block_start = index
+            while index < len(lines) and TABLE_ROW.match(lines[index]):
+                index += 1
+            _check_table(lines, block_start, index, fail)
+            if previous != "":
+                fail(block_start + 1, "table-separation", "Table must be preceded by a blank line")
+            if index < len(lines) and lines[index] != "":
+                fail(index + 1, "table-separation", "Table must be followed by a blank line")
+            continue
+        index += 1
+
+    if fence is not None:
+        fail(len(lines), "fence-close", "Fenced code block is never closed")
+    if h1_count == 0:
+        fail(1, "heading-h1-count", "File has no H1 heading")
+    return violations
+
+
+def _check_table(lines, start, end, fail):
+    """Check the shape of a table occupying lines[start:end]."""
+    rows = lines[start:end]
+    if len(rows) < 2:
+        fail(start + 1, "table-shape", "Table has no delimiter row")
+        return
+    if not TABLE_DELIMITER.match(rows[1]):
+        fail(start + 2, "table-shape", "Second table row is not a delimiter row")
+    counts = [row.count("|") - 1 for row in rows]
+    for offset, count in enumerate(counts):
+        if count != counts[0]:
+            fail(start + offset + 1, "table-shape", "Table row has %d cells, expected %d" % (count, counts[0]))
+
+
+def lint_paths(paths):
+    """Lint the given paths. Returns (violations, checked_count)."""
+    violations = []
+    checked = 0
+    for path in paths:
+        text = path.read_text(encoding="utf-8")
+        checked += 1
+        for line, rule, message in check_text(text):
+            violations.append((str(path), line, rule, message))
+    return violations, checked
+
+
+def default_paths(root):
+    """All markdown files in the repository, excluding the .git directory."""
+    return sorted(p for p in root.rglob("*.md") if ".git" not in p.parts)
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("paths", nargs="*", type=Path, help="Files or directories to lint (default: repository *.md)")
+    parser.add_argument("-q", "--quiet", action="store_true", help="Print the summary only")
+    args = parser.parse_args(argv)
+    root = Path(__file__).resolve().parents[1]
+    targets = args.paths or [root]
+    paths = []
+    for target in targets:
+        if target.is_dir():
+            paths.extend(sorted(p for p in target.rglob("*.md") if ".git" not in p.parts))
+        else:
+            paths.append(target)
+    violations, checked = lint_paths(paths)
+    for path, line, rule, message in violations:
+        if not args.quiet:
+            print("%s:%d: %s: %s" % (path, line, rule, message))
+    print("%d file(s) checked, %d violation(s)" % (checked, len(violations)))
+    if violations:
+        print("FAIL")
+        return 1
+    print("PASS")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
