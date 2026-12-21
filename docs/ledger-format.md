@@ -4,7 +4,7 @@ This document defines the record formats that `scripts/AXP1-guard` validates. An
 
 ## Batch file `ledger/ledger-NNN.md`
 
-A batch file starts with an H1 heading `Name ledger batch NNN` followed by header fields, each on its own line as `Key: value`.
+A batch file starts with an H1 heading `Name ledger batch NNN`, optionally followed by a blank line, then header fields, each on its own line as `Key: value`.
 
 | Field | Value |
 | --- | --- |

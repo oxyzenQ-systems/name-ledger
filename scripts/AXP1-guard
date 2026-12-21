@@ -1,0 +1,757 @@
+#!/usr/bin/env python3
+"""AXP1 guard: verify the append-only, externally-anchored provenance of the name ledger.
+
+Implements the AXP1 standard documented in docs/axp1.md. Exit code 0 means
+every checked invariant passed, 1 means at least one failed, 2 means the
+environment is not usable.
+"""
+
+import argparse
+import datetime
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import urllib.request
+from pathlib import Path
+
+from opentimestamps.core.notary import BitcoinBlockHeaderAttestation, PendingAttestation
+from opentimestamps.core.serialize import BytesDeserializationContext
+from opentimestamps.core.timestamp import DetachedTimestampFile
+
+BATCH_TITLE = re.compile(r"^# Name ledger batch (\d{3})$")
+HEADER_FIELD = re.compile(
+    r"^(Batch id|Created \(UTC\)|Previous batch|Previous batch SHA-256|Git base commit"
+    r"|Source review|Attestation|Status): (.*)$"
+)
+HEADER_KEYS = (
+    "Batch id", "Created (UTC)", "Previous batch", "Previous batch SHA-256",
+    "Git base commit", "Source review", "Attestation", "Status",
+)
+RECORD_ID = re.compile(r"^([SRA])-(\d{3})-(\d{2})$")
+NAME = re.compile(r"^[a-z][a-z0-9-]*$")
+MANIFEST_LINE = re.compile(r"^([0-9a-f]{64})  (.+)$")
+REVIEW_ROW = re.compile(r"^\| ([a-z][a-z0-9-]*) \| ([A-Z_]+) \| (Reject|Hold)\. ")
+KNOWN_NAME_ROW = re.compile(r"^\| ([a-z0-9-]+) \| (.+) \|$")
+
+CLASSIFICATIONS = frozenset({
+    "EXACT_COLLISION", "HISTORICAL_EXACT_USE", "POTENTIAL_COLLISION",
+    "INCIDENTAL_MENTION", "INCONCLUSIVE",
+})
+SCREEN_DISPOSITIONS = frozenset({"reject", "hold"})
+ADOPTION_NONE = "No adoption records. No candidate has been approved for publication."
+DEFAULT_HEADER_SOURCE = "https://blockstream.info/api"
+USER_AGENT = "name-ledger-axp1-guard/1.0"
+
+
+class GuardEnvironmentError(Exception):
+    """Raised when the environment cannot support verification."""
+
+
+# ---------------------------------------------------------------------------
+# Pure helpers
+# ---------------------------------------------------------------------------
+
+def sha256_bytes(data):
+    """Return the SHA-256 hex digest of the given bytes."""
+    return hashlib.sha256(data).hexdigest()
+
+
+def parse_manifest_text(text):
+    """Parse manifest text into (digest, path) pairs. Raises ValueError."""
+    if not text.endswith("\n"):
+        raise ValueError("manifest does not end with a newline")
+    entries = []
+    for number, line in enumerate(text.split("\n")[:-1], start=1):
+        match = MANIFEST_LINE.match(line)
+        if not match:
+            raise ValueError("line %d: not in sha256sum format" % number)
+        entries.append((match.group(1), match.group(2)))
+    return entries
+
+
+def manifest_format_violations(entries):
+    """Return violations of manifest shape: duplicates, ordering, unsafe paths."""
+    violations = []
+    paths = [path for _, path in entries]
+    if len(set(paths)) != len(paths):
+        violations.append("manifest lists a path more than once")
+    if paths != sorted(paths):
+        violations.append("manifest is not sorted by path")
+    for path in paths:
+        if path.startswith("/") or path.startswith("./") or ".." in Path(path).parts:
+            violations.append("unsafe manifest path %s" % path)
+    return violations
+
+
+def parse_batch_text(text):
+    """Parse a ledger batch file into a dictionary. Raises ValueError."""
+    lines = text.split("\n")
+    if lines and lines[-1] == "":
+        lines = lines[:-1]
+    title = BATCH_TITLE.match(lines[0]) if lines else None
+    if not title:
+        raise ValueError("first line must be '# Name ledger batch NNN'")
+    number = int(title.group(1))
+    header = {}
+    index = 1
+    while index < len(lines) and lines[index] == "":
+        index += 1
+    while index < len(lines) and lines[index] != "":
+        match = HEADER_FIELD.match(lines[index])
+        if not match:
+            raise ValueError("line %d: unknown header line" % (index + 1))
+        if match.group(1) in header:
+            raise ValueError("line %d: duplicate header field" % (index + 1))
+        header[match.group(1)] = match.group(2)
+        index += 1
+    for key in HEADER_KEYS:
+        if key not in header:
+            raise ValueError("missing header field %s" % key)
+    sections = {"screening": [], "retirement": [], "adoption": []}
+    adoption_text = []
+    table_header_seen = set()
+    current = None
+    for offset, line in enumerate(lines[index:], start=index + 1):
+        if line == "## Screening decisions":
+            current = sections["screening"]
+        elif line == "## Retirements (owner-declared)":
+            current = sections["retirement"]
+        elif line == "## Adoptions":
+            current = sections["adoption"]
+        elif line.startswith("## "):
+            current = None
+        elif line.startswith("| "):
+            if current is None:
+                raise ValueError("line %d: table row outside a section" % offset)
+            if id(current) not in table_header_seen:
+                table_header_seen.add(id(current))
+                continue
+            cells = [cell.strip() for cell in line.split("|")[1:-1]]
+            if all(re.fullmatch(r":?-{1,}:?", cell) for cell in cells):
+                continue
+            current.append(cells)
+        elif line.strip():
+            adoption_text.append(line.strip())
+    return {
+        "number": number,
+        "header": header,
+        "screening": sections["screening"],
+        "retirement": sections["retirement"],
+        "adoption": sections["adoption"],
+        "adoption_text": " ".join(adoption_text),
+    }
+
+
+def validate_batch(batch, previous_hash):
+    """Return violations of batch-internal rules (I4 format, I9 vocabulary)."""
+    violations = []
+    header = batch["header"]
+    number = batch["number"]
+    if header["Batch id"] != "%03d" % number:
+        violations.append("batch id %s does not match title %03d" % (header["Batch id"], number))
+    try:
+        created = datetime.datetime.fromisoformat(header["Created (UTC)"].replace("Z", "+00:00"))
+        if created.utcoffset() != datetime.timedelta(0):
+            violations.append("created time is not UTC")
+    except ValueError:
+        violations.append("created time is not RFC 3339")
+    expected_previous = "none" if number == 1 else "%03d" % (number - 1)
+    if header["Previous batch"] != expected_previous:
+        violations.append("previous batch %s, expected %s" % (header["Previous batch"], expected_previous))
+    if number == 1:
+        if header["Previous batch SHA-256"] != "none":
+            violations.append("first batch must declare no previous hash")
+    else:
+        if not re.fullmatch(r"[0-9a-f]{64}", header["Previous batch SHA-256"]):
+            violations.append("previous batch hash is not 64 hex characters")
+        elif previous_hash is not None and header["Previous batch SHA-256"] != previous_hash:
+            violations.append("recorded previous hash does not match the previous batch file")
+    if not re.fullmatch(r"[0-9a-f]{40}", header["Git base commit"]):
+        violations.append("git base commit is not 40 hex characters")
+    if header["Status"] != "recorded":
+        violations.append("status %s is not 'recorded'" % header["Status"])
+    if header["Attestation"] != "owner GPG (ledger/ledger-%03d.md.sig)" % number:
+        violations.append("attestation field does not name the detached signature file")
+
+    for section, prefix in (
+        (batch["screening"], "S"),
+        (batch["retirement"], "R"),
+        (batch["adoption"], "A"),
+    ):
+        expected_index = 1
+        for row in section:
+            if len(row) < 2:
+                violations.append("malformed %s row" % prefix)
+                continue
+            record = RECORD_ID.match(row[0])
+            if not record or record.group(1) != prefix or int(record.group(2)) != number:
+                violations.append("record id %s is invalid" % row[0])
+                continue
+            if int(record.group(3)) != expected_index:
+                violations.append("record id %s is out of sequence" % row[0])
+            expected_index += 1
+            if not NAME.match(row[1]):
+                violations.append("record %s has invalid name %s" % (row[0], row[1]))
+    for row in batch["screening"]:
+        if len(row) != 5:
+            violations.append("screening row %s must have five cells" % row[0])
+            continue
+        if row[2] not in CLASSIFICATIONS:
+            violations.append("screening row %s has invalid classification %s" % (row[0], row[2]))
+        if row[3] not in SCREEN_DISPOSITIONS:
+            violations.append("screening row %s has invalid disposition %s" % (row[0], row[3]))
+        if row[4] != batch["header"]["Source review"]:
+            violations.append("screening row %s basis does not match the source review" % row[0])
+    if batch["adoption"] and batch["adoption_text"]:
+        violations.append("adoptions section mixes rows and statements")
+    if not batch["adoption"] and ADOPTION_NONE not in batch["adoption_text"]:
+        violations.append("adoptions section lacks the explicit no-adoption statement")
+    return violations
+
+
+def parse_review_table(text):
+    """Parse a review document into {name: (classification, disposition)}."""
+    table = {}
+    for line in text.split("\n"):
+        match = REVIEW_ROW.match(line)
+        if match:
+            table[match.group(1)] = (match.group(2), match.group(3).lower())
+    return table
+
+
+def review_consistency_violations(screening_rows, review_table):
+    """Return violations where batch decisions diverge from the review (I8)."""
+    violations = []
+    batch_names = {row[1] for row in screening_rows if len(row) >= 4}
+    if batch_names != set(review_table):
+        missing = batch_names - set(review_table)
+        extra = set(review_table) - batch_names
+        if missing:
+            violations.append("names absent from the source review: %s" % ", ".join(sorted(missing)))
+        if extra:
+            violations.append("review names absent from the batch: %s" % ", ".join(sorted(extra)))
+        return violations
+    for row in screening_rows:
+        if len(row) < 4:
+            continue
+        expected = review_table.get(row[1])
+        if expected and (row[2], row[3]) != expected:
+            violations.append(
+                "decision for %s is %s/%s, review records %s/%s"
+                % (row[1], row[2], row[3], expected[0], expected[1])
+            )
+    return violations
+
+
+def parse_known_names(text):
+    """Parse the owner-declared known-names table into {name: status}."""
+    names = {}
+    for line in text.split("\n"):
+        match = KNOWN_NAME_ROW.match(line)
+        if match and match.group(1) != "Name":
+            names[match.group(1)] = match.group(2)
+    return names
+
+
+def retirement_violations(retirement_rows, known_names):
+    """Return violations where retirements lack an owner-declared basis."""
+    violations = []
+    for row in retirement_rows:
+        if len(row) < 2:
+            continue
+        status = known_names.get(row[1])
+        if status is None:
+            violations.append("retired name %s is not declared in known-names" % row[1])
+        elif "archived" not in status and "rebranded" not in status:
+            violations.append("retired name %s is not archived or rebranded per known-names" % row[1])
+    return violations
+
+
+def adoption_violations(adoption_rows, signed):
+    """Return violations where adoptions lack a signed, attested batch."""
+    violations = []
+    for row in adoption_rows:
+        if len(row) < 2:
+            continue
+        if not signed:
+            violations.append("adoption %s requires an owner-attested batch" % row[0])
+    return violations
+
+
+# ---------------------------------------------------------------------------
+# OpenTimestamps helpers
+# ---------------------------------------------------------------------------
+
+def receipt_attestations(receipt):
+    """Split a receipt's attestations into (pending, bitcoin) lists."""
+    pending = []
+    bitcoin = []
+    for message, attestation in receipt.timestamp.all_attestations():
+        if isinstance(attestation, PendingAttestation):
+            pending.append(str(attestation))
+        elif isinstance(attestation, BitcoinBlockHeaderAttestation):
+            bitcoin.append((attestation.height, message.hex()))
+    return pending, bitcoin
+
+
+def fetch_block_header(height, base_url=DEFAULT_HEADER_SOURCE, timeout=20):
+    """Fetch a Bitcoin block header as (merkle_root_bytes, block_time). None on failure."""
+    try:
+        request = urllib.request.Request(
+            "%s/block-height/%d" % (base_url.rstrip("/"), height),
+            headers={"User-Agent": USER_AGENT, "Accept": "text/plain"},
+        )
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            block_hash = response.read().decode("ascii").strip()
+        if not re.fullmatch(r"[0-9a-f]{64}", block_hash):
+            return None
+        request = urllib.request.Request(
+            "%s/block/%s" % (base_url.rstrip("/"), block_hash),
+            headers={"User-Agent": USER_AGENT, "Accept": "application/json"},
+        )
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            block = json.load(response)
+        return bytes.fromhex(block["merkle_root"])[::-1], int(block["timestamp"])
+    except (OSError, ValueError, KeyError):
+        return None
+
+
+def verify_receipt(receipt_path, manifest_path, header_source=DEFAULT_HEADER_SOURCE, timeout=20):
+    """Verify one receipt against its manifest. Returns (violations, state_text)."""
+    violations = []
+    digest = hashlib.sha256(manifest_path.read_bytes()).digest()
+    try:
+        receipt = DetachedTimestampFile.deserialize(BytesDeserializationContext(receipt_path.read_bytes()))
+    except Exception as error:
+        return ["receipt is unreadable: %s" % error], "unreadable"
+    if receipt.file_digest != digest:
+        violations.append("receipt does not commit to the manifest digest")
+        return violations, "digest-mismatch"
+    pending, bitcoin = receipt_attestations(receipt)
+    if bitcoin:
+        for height, message_hex in bitcoin:
+            header = fetch_block_header(height, header_source, timeout)
+            if header is None:
+                violations.append("cannot obtain Bitcoin header for height %d" % height)
+            elif bytes.fromhex(message_hex) != header[0]:
+                violations.append("merkle root mismatch at Bitcoin height %d" % height)
+            else:
+                return violations, "bitcoin-verified at height %d, block time %d" % (height, header[1])
+        return violations, "bitcoin-verification failed"
+    if pending:
+        return violations, "pending Bitcoin confirmation (%d calendar attestation(s))" % len(pending)
+    violations.append("receipt carries no attestations")
+    return violations, "unattested"
+
+
+# ---------------------------------------------------------------------------
+# GPG helpers
+# ---------------------------------------------------------------------------
+
+def gpg_verify_signature(key_path, signature_path, file_path, timeout=30):
+    """Verify a detached GPG signature against the owner key. Returns (ok, detail)."""
+    gpg = shutil.which("gpg")
+    if gpg is None:
+        raise GuardEnvironmentError("gpg is not installed")
+    with tempfile.TemporaryDirectory() as home:
+        os.chmod(home, 0o700)
+        environment = dict(os.environ, GNUPGHOME=home)
+        imported = subprocess.run(
+            [gpg, "--homedir", home, "--batch", "--import", str(key_path)],
+            capture_output=True, text=True, env=environment, timeout=timeout,
+        )
+        if imported.returncode != 0:
+            return False, "key import failed: %s" % imported.stderr.strip()
+        verified = subprocess.run(
+            [gpg, "--homedir", home, "--batch", "--verify", str(signature_path), str(file_path)],
+            capture_output=True, text=True, env=environment, timeout=timeout,
+        )
+        detail = verified.stderr.strip().splitlines()
+        return verified.returncode == 0, detail[-1] if detail else "gpg accepted the signature"
+
+
+# ---------------------------------------------------------------------------
+# Git helpers
+# ---------------------------------------------------------------------------
+
+def git(root, *args, check=True):
+    """Run a git command inside the repository root and return stdout."""
+    completed = subprocess.run(
+        ["git", "-C", str(root), *args], capture_output=True, text=True, timeout=60,
+    )
+    if check and completed.returncode != 0:
+        raise GuardEnvironmentError("git %s failed: %s" % (" ".join(args), completed.stderr.strip()))
+    return completed.stdout
+
+
+def is_ancestor(root, commit):
+    """Return True when commit is an ancestor of HEAD (or equals HEAD)."""
+    return subprocess.run(
+        ["git", "-C", str(root), "merge-base", "--is-ancestor", commit, "HEAD"],
+        capture_output=True, timeout=60,
+    ).returncode == 0
+
+
+def history_violations(root, tracked_paths):
+    """Check I1 and I2: linear history and immutable committed files."""
+    violations = []
+    if git(root, "rev-list", "--merges", "HEAD").strip():
+        violations.append("history contains merge commits")
+    for path in tracked_paths:
+        commits = git(root, "rev-list", "HEAD", "--", path).split()
+        blobs = set()
+        for commit in commits:
+            completed = subprocess.run(
+                ["git", "-C", str(root), "rev-parse", "%s:%s" % (commit, path)],
+                capture_output=True, text=True, timeout=60,
+            )
+            if completed.returncode != 0:
+                violations.append("%s is missing at commit %s" % (path, commit))
+                continue
+            blobs.add(completed.stdout.strip())
+        if len(blobs) > 1:
+            violations.append("%s was modified across history" % path)
+    return violations
+
+
+def introduction_commit(root, path):
+    """Return the oldest commit that introduced the path, or None."""
+    commits = git(root, "rev-list", "HEAD", "--", path).split()
+    return commits[-1] if commits else None
+
+
+def tree_files(root, commit, *prefixes):
+    """Return the tracked paths under the given prefixes at a commit."""
+    output = git(root, "ls-tree", "-r", "--name-only", commit, "--", *prefixes)
+    return [line for line in output.split("\n") if line]
+
+
+# ---------------------------------------------------------------------------
+# Repository-level checks
+# ---------------------------------------------------------------------------
+
+def collect_batches(root, allow_dirty):
+    """Return (batches, violations): parsed ledger batches, oldest first."""
+    violations = []
+    ledger_dir = root / "ledger"
+    if not ledger_dir.is_dir():
+        return [], []
+    tracked = set(line for line in git(root, "ls-files", "ledger/").split("\n") if line)
+    numbers = []
+    for path in sorted(ledger_dir.glob("ledger-*.md")):
+        match = re.fullmatch(r"ledger-(\d{3})\.md", path.name)
+        if not match:
+            violations.append("unexpected file in ledger/: %s" % path.name)
+            continue
+        relative = path.relative_to(root).as_posix()
+        if relative in tracked or allow_dirty:
+            numbers.append(int(match.group(1)))
+    if not numbers:
+        return [], violations
+    expected = list(range(1, max(numbers) + 1))
+    if sorted(numbers) != expected:
+        violations.append("batch numbering is not contiguous from 001")
+    batches = []
+    for number in sorted(numbers):
+        path = root / "ledger" / ("ledger-%03d.md" % number)
+        try:
+            batches.append(parse_batch_text(path.read_text(encoding="utf-8")))
+        except ValueError as error:
+            violations.append("%s: %s" % (path.name, error))
+    return batches, violations
+
+
+def collect_manifests(root):
+    """Return {batch number: manifest path} plus violations for stray files."""
+    manifests = {}
+    violations = []
+    ledger_dir = root / "ledger"
+    if not ledger_dir.is_dir():
+        return {}, []
+    for path in sorted(ledger_dir.glob("manifest-*.sha256")):
+        match = re.fullmatch(r"manifest-(\d{3})\.sha256", path.name)
+        if not match:
+            violations.append("unexpected file in ledger/: %s" % path.name)
+            continue
+        manifests[int(match.group(1))] = path
+    return manifests, violations
+
+
+def verify(root, strict=False, allow_dirty=False, header_source=DEFAULT_HEADER_SOURCE, quiet=False):
+    """Run every invariant check. Returns the process exit code."""
+    all_violations = []
+    pending_states = []
+
+    def report(line):
+        if not quiet:
+            print(line)
+
+    def section(tag, description, violations):
+        all_violations.extend(violations)
+        report("[%s] %s: %s" % (tag, description, "PASS" if not violations else "FAIL"))
+
+    if not (root / ".git").exists():
+        raise GuardEnvironmentError("%s is not a git repository" % root)
+
+    tree_violations = []
+    status_lines = [line for line in git(root, "status", "--porcelain").split("\n") if line]
+    modified = [line for line in status_lines if not line.startswith("??")]
+    if not allow_dirty and status_lines:
+        tree_violations.append("working tree is not clean: %d change(s) present" % len(status_lines))
+    if allow_dirty and modified:
+        tree_violations.append("tracked files are modified: %d change(s) present" % len(modified))
+    section("W", "working tree", tree_violations)
+
+    if allow_dirty:
+        section("I1/I2", "history linear and immutable", [])
+    else:
+        tracked = [line for line in git(root, "ls-files", "ledger/", "screening/", "internal/").split("\n") if line]
+        section("I1/I2", "history linear and immutable", history_violations(root, tracked))
+
+    batches, batch_violation_list = collect_batches(root, allow_dirty)
+    batch_violation_list = list(batch_violation_list)
+    if not batches:
+        batch_violation_list.append("no ledger batches exist")
+    for number in sorted({batch["number"] for batch in batches}):
+        if number - 1 not in {b["number"] for b in batches} and number != 1:
+            batch_violation_list.append("batch %03d has no predecessor" % number)
+    previous_hash = None
+    for batch in batches:
+        number = batch["number"]
+        problems = validate_batch(batch, previous_hash)
+        batch_violation_list.extend("ledger-%03d.md: %s" % (number, problem) for problem in problems)
+        base = batch["header"]["Git base commit"]
+        if not is_ancestor(root, base):
+            batch_violation_list.append("ledger-%03d.md: git base commit is not an ancestor of HEAD" % number)
+        source = root / batch["header"]["Source review"]
+        if not source.is_file():
+            batch_violation_list.append(
+                "ledger-%03d.md: source review %s does not exist" % (number, batch["header"]["Source review"])
+            )
+        if number == 1:
+            previous_hash = None
+        else:
+            previous_path = root / "ledger" / ("ledger-%03d.md" % (number - 1))
+            if previous_path.exists():
+                previous_hash = sha256_bytes(previous_path.read_bytes())
+    section("I3/I4/I5/I9", "batch chain, headers, vocabulary", batch_violation_list)
+
+    record_violations = []
+    if (root / "internal" / "known-names.md").is_file():
+        known_names = parse_known_names((root / "internal" / "known-names.md").read_text(encoding="utf-8"))
+    else:
+        known_names = {}
+        record_violations.append("internal/known-names.md does not exist")
+    for batch in batches:
+        number = batch["number"]
+        review_path = root / batch["header"]["Source review"]
+        if review_path.is_file() and batch["screening"]:
+            review = parse_review_table(review_path.read_text(encoding="utf-8"))
+            record_violations.extend(
+                "ledger-%03d.md: %s" % (number, problem)
+                for problem in review_consistency_violations(batch["screening"], review)
+            )
+        record_violations.extend(
+            "ledger-%03d.md: %s" % (number, problem)
+            for problem in retirement_violations(batch["retirement"], known_names)
+        )
+    section("I8", "records match evidence and declarations", record_violations)
+
+    attestation_violations = []
+    signatures = {}
+    key_path = root / "keys" / "owner.pub.asc"
+    for batch in batches:
+        number = batch["number"]
+        sig_path = root / "ledger" / ("ledger-%03d.md.sig" % number)
+        if sig_path.exists():
+            if not key_path.exists():
+                attestation_violations.append("signature ledger-%03d.md.sig exists but keys/owner.pub.asc is missing" % number)
+                signatures[number] = False
+            else:
+                ok, detail = gpg_verify_signature(key_path, sig_path, sig_path.with_suffix(""))
+                signatures[number] = ok
+                if ok:
+                    report("[I11] ledger-%03d.md: owner signature verified" % number)
+                else:
+                    attestation_violations.append("ledger-%03d.md signature failed: %s" % (number, detail))
+        else:
+            signatures[number] = False
+            pending_states.append("ledger-%03d.md: pending owner attestation" % number)
+    for batch in batches:
+        number = batch["number"]
+        attestation_violations.extend(
+            "ledger-%03d.md: %s" % (number, problem)
+            for problem in adoption_violations(batch["adoption"], signatures.get(number))
+        )
+        if strict and not signatures.get(number):
+            attestation_violations.append("batch %03d lacks a verified owner signature in strict mode" % number)
+    section("I11", "owner attestations", attestation_violations)
+
+    manifests, manifest_strays = collect_manifests(root)
+    manifest_violations = list(manifest_strays)
+    for number in sorted(manifests):
+        if number > len(batches):
+            manifest_violations.append("manifest %03d has no batch file" % number)
+    for batch in batches:
+        if batch["number"] not in manifests and not allow_dirty:
+            manifest_violations.append("batch %03d has no manifest" % batch["number"])
+    for number in sorted(manifests):
+        path = manifests[number]
+        try:
+            entries = parse_manifest_text(path.read_text(encoding="utf-8"))
+        except ValueError as error:
+            manifest_violations.append("manifest-%03d.sha256: %s" % (number, error))
+            continue
+        manifest_violations.extend("manifest-%03d.sha256: %s" % (number, v) for v in manifest_format_violations(entries))
+        listed = {entry_path for _, entry_path in entries}
+        batch_relative = "ledger/ledger-%03d.md" % number
+        if (root / batch_relative).is_file() and batch_relative not in listed:
+            manifest_violations.append("manifest-%03d.sha256 does not list its batch file" % number)
+        for digest, entry_path in entries:
+            target = root / entry_path
+            if not target.is_file():
+                manifest_violations.append("manifest-%03d.sha256 lists missing path %s" % (number, entry_path))
+            elif sha256_bytes(target.read_bytes()) != digest:
+                manifest_violations.append("manifest-%03d.sha256 digest mismatch for %s" % (number, entry_path))
+        if not allow_dirty:
+            introduction = introduction_commit(root, "ledger/manifest-%03d.sha256" % number)
+            if introduction is None:
+                manifest_violations.append("manifest-%03d.sha256 is not committed" % number)
+            else:
+                required = set(tree_files(root, introduction, "screening/"))
+                if "internal/known-names.md" in tree_files(root, introduction, "internal/"):
+                    required.add("internal/known-names.md")
+                if (root / batch_relative).is_file():
+                    required.add(batch_relative)
+                missing = required - listed
+                if missing:
+                    manifest_violations.append(
+                        "manifest-%03d.sha256 omits files present at introduction: %s"
+                        % (number, ", ".join(sorted(missing)))
+                    )
+                unknown = listed - required
+                if unknown:
+                    manifest_violations.append(
+                        "manifest-%03d.sha256 lists paths outside the coverage rule: %s"
+                        % (number, ", ".join(sorted(unknown)))
+                    )
+        receipt = root / "ots" / ("manifest-%03d.sha256.ots" % number)
+        if not receipt.exists():
+            if not allow_dirty:
+                manifest_violations.append("batch %03d has no OTS receipt" % number)
+        else:
+            receipt_problems, state = verify_receipt(receipt, path, header_source)
+            manifest_violations.extend("manifest-%03d.sha256 receipt: %s" % (number, v) for v in receipt_problems)
+            if state.startswith("pending"):
+                if strict:
+                    manifest_violations.append(
+                        "manifest-%03d.sha256 receipt is pending; strict mode requires Bitcoin anchoring" % number
+                    )
+                else:
+                    pending_states.append("manifest-%03d.sha256 receipt: %s" % (number, state))
+            report("[I10] manifest-%03d receipt: %s" % (number, state))
+    section("I6/I7/I10", "manifests, coverage, and anchoring", manifest_violations)
+
+    report("")
+    if all_violations:
+        for violation in all_violations:
+            report("VIOLATION: %s" % violation)
+    for state in pending_states:
+        report("PENDING: %s" % state)
+    report("SUMMARY: %d violation(s), %d pending state(s)" % (len(all_violations), len(pending_states)))
+    if all_violations:
+        report("FAIL")
+        return 1
+    report("PASS")
+    return 0
+
+
+def status(root):
+    """Print the ledger state without failing on pending items."""
+    if not (root / ".git").exists():
+        raise GuardEnvironmentError("%s is not a git repository" % root)
+    batches, batch_violation_list = collect_batches(root, allow_dirty=True)
+    print("Batches: %d" % len(batches))
+    for batch in batches:
+        number = batch["number"]
+        print(
+            "ledger-%03d.md: %d screening, %d retirement, %d adoption record(s); status %s"
+            % (number, len(batch["screening"]), len(batch["retirement"]), len(batch["adoption"]),
+               batch["header"]["Status"])
+        )
+        signature = root / "ledger" / ("ledger-%03d.md.sig" % number)
+        print("  attestation: %s" % ("signed" if signature.exists() else "pending owner signature"))
+        manifest = root / "ledger" / ("manifest-%03d.sha256" % number)
+        receipt = root / "ots" / ("manifest-%03d.sha256.ots" % number)
+        if receipt.exists() and manifest.exists():
+            _, state = verify_receipt(receipt, manifest)
+            print("  receipt: %s" % state)
+        else:
+            print("  receipt: missing")
+    for violation in batch_violation_list:
+        print("BATCH ISSUE: %s" % violation)
+
+
+def build_manifest(root, number):
+    """Create ledger/manifest-NNN.sha256 following the coverage rule."""
+    batch = root / "ledger" / ("ledger-%03d.md" % number)
+    if not batch.is_file():
+        raise GuardEnvironmentError("ledger-%03d.md does not exist" % number)
+    manifest = root / "ledger" / ("manifest-%03d.sha256" % number)
+    if manifest.exists():
+        raise GuardEnvironmentError("%s already exists; manifests are append-only" % manifest.name)
+    paths = [batch.relative_to(root).as_posix()]
+    screening = root / "screening"
+    if screening.is_dir():
+        paths.extend(
+            path.relative_to(root).as_posix() for path in sorted(screening.rglob("*")) if path.is_file()
+        )
+    known = root / "internal" / "known-names.md"
+    if known.is_file():
+        paths.append(known.relative_to(root).as_posix())
+    lines = []
+    for relative in sorted(paths):
+        lines.append("%s  %s" % (sha256_bytes((root / relative).read_bytes()), relative))
+    manifest.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+    print("%s written with %d file(s)" % (manifest.name, len(lines)))
+    return 0
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--path", type=Path, default=Path(__file__).resolve().parents[1],
+                        help="Repository root to verify (default: the guard's own repository)")
+    sub = parser.add_subparsers(dest="command", required=True)
+    verify_parser = sub.add_parser("verify", help="Run every invariant check")
+    verify_parser.add_argument("--strict", action="store_true", help="Require terminal anchor and attestation states")
+    verify_parser.add_argument("--allow-dirty", action="store_true", help="Permit an uncommitted new batch")
+    verify_parser.add_argument("--header-source", default=DEFAULT_HEADER_SOURCE,
+                               help="Base URL of a Bitcoin block explorer")
+    verify_parser.add_argument("-q", "--quiet", action="store_true", help="Summary lines only")
+    sub.add_parser("status", help="Print the ledger state")
+    manifest_parser = sub.add_parser("manifest", help="Build a manifest for a batch")
+    manifest_parser.add_argument("number", type=int, help="Batch number")
+    args = parser.parse_args(argv)
+
+    try:
+        if args.command == "verify":
+            return verify(args.path, strict=args.strict, allow_dirty=args.allow_dirty,
+                          header_source=args.header_source, quiet=args.quiet)
+        if args.command == "status":
+            status(args.path)
+            return 0
+        if args.command == "manifest":
+            return build_manifest(args.path, args.number)
+    except GuardEnvironmentError as error:
+        print("ENVIRONMENT: %s" % error)
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
