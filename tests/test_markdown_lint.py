@@ -76,6 +76,15 @@ class MarkdownLintTests(unittest.TestCase):
 
     def test_detects_setext_heading(self):
         self.assertIn("setext-heading", self.rules("# Title\n\ntext\nTitle\n====\n"))
+        self.assertIn("setext-heading", self.rules("# Title\n\ntext\nSubtitle\n----\n"))
+
+    def test_reports_delimiter_row_message(self):
+        violations = self.module.check_text("# T\n\n| a | b |\n| wrong | wrong |\n")
+        self.assertTrue(any("not a delimiter row" in message for _, _, message in violations))
+
+    def test_reports_missing_fence_language_message(self):
+        violations = self.module.check_text("# T\n\n```\ncode\n```\n")
+        self.assertTrue(any("no language tag" in message for _, _, message in violations))
 
     def test_detects_fence_errors(self):
         self.assertIn("fence-language", self.rules("# T\n\n```\ncode\n```\n"))
@@ -111,13 +120,16 @@ class MarkdownLintTests(unittest.TestCase):
             {"trailing-whitespace"},
         )
 
+class MarkdownCliTests(unittest.TestCase):
+    """Command-line wrapper tests; excluded from mutation runs for speed."""
+
     def test_cli_passes_and_fails(self):
         with tempfile.TemporaryDirectory() as tmp:
             good = Path(tmp) / "good.md"
             bad = Path(tmp) / "bad.md"
             good.write_text(VALID, encoding="utf-8")
             bad.write_text("# Bad\n\ntext \n", encoding="utf-8")
-            linter = self.module.__file__
+            linter = load_module().__file__
             env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
             ok = subprocess.run(
                 [sys.executable, linter, str(good)],

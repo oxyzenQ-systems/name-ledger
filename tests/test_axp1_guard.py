@@ -138,6 +138,11 @@ class Axp1PureTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             guard.parse_batch_text(text)
 
+    def test_parse_batch_rejects_unknown_header_line(self):
+        text = (BATCH_TEMPLATE % {"base": "0" * 40}).replace("Status: recorded", "Junk line: x")
+        with self.assertRaises(ValueError):
+            guard.parse_batch_text(text)
+
     def test_validate_batch_accepts_valid_batch(self):
         batch = self.parse_batch()
         self.assertEqual(guard.validate_batch(batch, None), [])
@@ -157,7 +162,46 @@ class Axp1PureTests(unittest.TestCase):
         batch["number"] = 2
         batch["header"]["Previous batch"] = "001"
         batch["header"]["Previous batch SHA-256"] = "b" * 64
-        self.assertTrue(guard.validate_batch(batch, "c" * 64))
+        violations = guard.validate_batch(batch, "c" * 64)
+        self.assertIn("recorded previous hash does not match the previous batch file", violations)
+
+    def test_validate_batch_rejects_bad_previous_hash_format(self):
+        batch = self.parse_batch()
+        batch["number"] = 2
+        batch["header"]["Previous batch"] = "001"
+        batch["header"]["Previous batch SHA-256"] = "not-hex"
+        violations = guard.validate_batch(batch, None)
+        self.assertTrue(any("not 64 hex characters" in violation for violation in violations))
+
+    def test_validate_batch_tolerates_absent_previous_hash_file(self):
+        batch = self.parse_batch()
+        batch["number"] = 2
+        batch["header"]["Previous batch"] = "001"
+        batch["header"]["Previous batch SHA-256"] = "b" * 64
+        violations = guard.validate_batch(batch, None)
+        self.assertFalse(any("does not match the previous batch file" in v for v in violations))
+
+    def test_validate_batch_rejects_bad_base_commit_format(self):
+        batch = self.parse_batch()
+        batch["header"]["Git base commit"] = "not-a-commit"
+        violations = guard.validate_batch(batch, None)
+        self.assertTrue(any("git base commit is not 40 hex characters" in v for v in violations))
+
+    def test_validate_batch_rejects_invalid_record_name(self):
+        batch = self.parse_batch(
+            "| S-001-01 | zyvoxen | EXACT_COLLISION | reject | screening/review-2026-12-20.md |",
+            "| S-001-01 | BadName | EXACT_COLLISION | reject | screening/review-2026-12-20.md |",
+        )
+        violations = guard.validate_batch(batch, None)
+        self.assertTrue(any("has invalid name" in violation for violation in violations))
+
+    def test_validate_batch_rejects_short_screening_row(self):
+        batch = self.parse_batch(
+            "| S-001-01 | zyvoxen | EXACT_COLLISION | reject | screening/review-2026-12-20.md |",
+            "| S-001-01 | zyvoxen | EXACT_COLLISION | reject |",
+        )
+        violations = guard.validate_batch(batch, None)
+        self.assertTrue(any("must have five cells" in violation for violation in violations))
 
     def test_validate_batch_rejects_chain_hash_mismatch_none(self):
         batch = self.parse_batch()
@@ -202,6 +246,14 @@ class Axp1PureTests(unittest.TestCase):
         )
         self.assertTrue(guard.validate_batch(batch, None))
 
+    def test_validate_batch_rejects_malformed_record_id(self):
+        batch = self.parse_batch(
+            "| S-001-01 | zyvoxen | EXACT_COLLISION | reject | screening/review-2026-12-20.md |",
+            "| BANANA | zyvoxen | EXACT_COLLISION | reject | screening/review-2026-12-20.md |",
+        )
+        violations = guard.validate_batch(batch, None)
+        self.assertTrue(any("record id BANANA is invalid" in violation for violation in violations))
+
     def test_validate_batch_rejects_basis_mismatch(self):
         batch = self.parse_batch(
             "| S-001-01 | zyvoxen | EXACT_COLLISION | reject | screening/review-2026-12-20.md |",
@@ -234,6 +286,10 @@ class Axp1PureTests(unittest.TestCase):
         self.assertEqual(guard.retirement_violations(rows, known), [])
         self.assertTrue(guard.retirement_violations([["R-001-01", "unknown", "x", "y"]], known))
         self.assertTrue(guard.retirement_violations([["R-001-01", "zenvecha", "x", "y"]], {}))
+        archived = guard.parse_known_names(KNOWN_NAMES + "| testname | used; archived |\n")
+        self.assertEqual(
+            guard.retirement_violations([["R-001-01", "testname", "x", "y"]], archived), []
+        )
 
     def test_adoption_requires_signature(self):
         rows = [["A-001-01", "example", "basis", "date"]]

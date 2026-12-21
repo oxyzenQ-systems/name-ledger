@@ -48,6 +48,42 @@ class ScreeningTests(unittest.TestCase):
         self.assertEqual(result["state"], "no_exact")
         self.assertEqual(result["http_status"], 404)
 
+    def test_exact_match_returns_exact(self):
+        response = {
+            "url": "https://example.org", "checked_at_utc": "test", "state": "ok",
+            "body": {"name": "example", "html_url": "https://example.org/example"},
+        }
+        with patch.object(screen_names, "fetch", return_value=response):
+            result = screen_names.named_endpoint(
+                "example", response["url"], lambda body: (body["name"], body["html_url"])
+            )
+        self.assertEqual(result["state"], "exact")
+        self.assertEqual(result["matches"], [{"name": "example", "url": "https://example.org/example"}])
+
+    def test_error_state_is_always_inconclusive(self):
+        response = {
+            "url": "https://example.org", "checked_at_utc": "test", "state": "server_error",
+            "body": {"name": "example", "html_url": "https://example.org/example"},
+        }
+        with patch.object(screen_names, "fetch", return_value=response):
+            result = screen_names.named_endpoint(
+                "example", response["url"], lambda body: (body["name"], body["html_url"])
+            )
+        self.assertEqual(result["state"], "inconclusive")
+
+    def test_extract_failure_is_inconclusive(self):
+        response = {"url": "https://example.org", "checked_at_utc": "test", "state": "ok", "body": None}
+        with patch.object(screen_names, "fetch", return_value=response):
+            result = screen_names.named_endpoint("example", response["url"], lambda body: (body["name"], None))
+        self.assertEqual(result["state"], "inconclusive")
+        self.assertIn("Unexpected package or account response", result["detail"])
+
+    def test_non_string_match_is_inconclusive(self):
+        response = {"url": "https://example.org", "checked_at_utc": "test", "state": "ok", "body": {"name": 5}}
+        with patch.object(screen_names, "fetch", return_value=response):
+            result = screen_names.named_endpoint("example", response["url"], lambda body: (body["name"], None))
+        self.assertEqual(result["state"], "inconclusive")
+
     def test_unexpected_name_is_inconclusive(self):
         response = {"url": "https://example.org", "checked_at_utc": "test", "state": "ok", "body": {"name": "other"}}
         with patch.object(screen_names, "fetch", return_value=response):
@@ -81,6 +117,57 @@ class ScreeningTests(unittest.TestCase):
         with patch.object(screen_names, "fetch", return_value=response):
             self.assertEqual(screen_names.github_repositories("example")["state"], "inconclusive")
 
+    def test_failed_search_request_is_inconclusive(self):
+        response = {"url": "https://example.org", "checked_at_utc": "test", "state": "inconclusive"}
+        with patch.object(screen_names, "fetch", return_value=response):
+            result = screen_names.github_repositories("example")
+        self.assertEqual(result["state"], "inconclusive")
+
+    def test_malformed_search_body_is_inconclusive(self):
+        for body in (["not", "a", "dict"], {"items": "not a list"}):
+            response = {"url": "https://example.org", "checked_at_utc": "test", "state": "ok", "body": body}
+            with patch.object(screen_names, "fetch", return_value=response):
+                result = screen_names.github_repositories("example")
+            self.assertEqual(result["state"], "inconclusive")
+            self.assertIn("Unexpected search response", result["detail"])
+
+    def test_malformed_repository_entry_is_inconclusive(self):
+        for items in (["not a dict"], [{"name": 5}]):
+            response = {
+                "url": "https://example.org", "checked_at_utc": "test", "state": "ok",
+                "body": {"items": items, "total_count": 1, "incomplete_results": False},
+            }
+            with patch.object(screen_names, "fetch", return_value=response):
+                result = screen_names.github_repositories("example")
+            self.assertEqual(result["state"], "inconclusive")
+            self.assertIn("Unexpected repository entry", result["detail"])
+
+    def test_non_integer_total_count_is_inconclusive(self):
+        response = {
+            "url": "https://example.org", "checked_at_utc": "test", "state": "ok",
+            "body": {"items": [], "total_count": None, "incomplete_results": False},
+        }
+        with patch.object(screen_names, "fetch", return_value=response):
+            self.assertEqual(screen_names.github_repositories("example")["state"], "inconclusive")
+
+    def test_missing_incomplete_flag_is_inconclusive(self):
+        response = {
+            "url": "https://example.org", "checked_at_utc": "test", "state": "ok",
+            "body": {"items": [], "total_count": 0},
+        }
+        with patch.object(screen_names, "fetch", return_value=response):
+            self.assertEqual(screen_names.github_repositories("example")["state"], "inconclusive")
+
+    def test_clean_search_reports_no_exact(self):
+        response = {
+            "url": "https://example.org", "checked_at_utc": "test", "state": "ok",
+            "body": {"items": [], "total_count": 0, "incomplete_results": False},
+        }
+        with patch.object(screen_names, "fetch", return_value=response):
+            result = screen_names.github_repositories("example")
+        self.assertEqual(result["state"], "no_exact")
+        self.assertEqual(result["matches"], [])
+
 
 class ClassificationAggregationTests(unittest.TestCase):
     def screen_with_states(self, repository_state, endpoint_state, inventory_state="complete_public"):
@@ -104,6 +191,7 @@ class ClassificationAggregationTests(unittest.TestCase):
     def test_clean_sources_report_no_exact_in_api_scope(self):
         result = self.screen_with_states("no_exact", "no_exact")
         self.assertEqual(result["api_classification"], "NO_EXACT_IN_API_SCOPE")
+        self.assertEqual(result["sources"]["organization_public_repositories"]["state"], "no_exact")
 
     def test_incomplete_inventory_is_inconclusive(self):
         result = self.screen_with_states("no_exact", "no_exact", inventory_state="inconclusive")
@@ -152,6 +240,19 @@ class OrganizationInventoryTests(unittest.TestCase):
         with patch.object(screen_names, "fetch", return_value=page_one):
             inventory = screen_names.organization_inventory("org")
         self.assertEqual(inventory["state"], "inconclusive")
+
+    def test_non_list_body_makes_inventory_inconclusive(self):
+        page_one = self.page({"not": "a list"}, "")
+        with patch.object(screen_names, "fetch", return_value=page_one):
+            inventory = screen_names.organization_inventory("org")
+        self.assertEqual(inventory["state"], "inconclusive")
+
+    def test_page_limit_makes_inventory_inconclusive(self):
+        page = self.page([{"name": "one", "html_url": "u1"}], '<https://api.example.org?page=2>; rel="next"')
+        with patch.object(screen_names, "fetch", return_value=page):
+            inventory = screen_names.organization_inventory("org")
+        self.assertEqual(inventory["state"], "inconclusive")
+        self.assertEqual(len(inventory["pages"]), 100)
 
 
 class MainTests(unittest.TestCase):

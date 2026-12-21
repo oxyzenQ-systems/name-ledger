@@ -1,0 +1,184 @@
+#!/usr/bin/env python3
+"""Deterministic mutation testing for the name-ledger scripts.
+
+Enumerates a fixed set of semantic mutations inside whitelisted functions,
+runs the related test module against each mutant, and reports the kill
+rate. A mutant is killed when the test run exits non-zero. The harness
+fails when the kill rate drops below the threshold, so the suite must
+actually distinguish correct logic from mutated logic.
+"""
+
+import argparse
+import ast
+import os
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+# (script, env var overriding the module path in tests, unittest selector)
+TARGETS = (
+    ("scripts/screen-names", "NAME_LEDGER_SCREEN_NAMES_PATH", "tests.test_screen_names"),
+    ("scripts/markdown-lint", "NAME_LEDGER_LINT_PATH", "tests.test_markdown_lint.MarkdownLintTests"),
+    ("scripts/AXP1-guard", "NAME_LEDGER_GUARD_PATH", "tests.test_axp1_guard.Axp1PureTests"),
+)
+
+FUNCTIONS = {
+    "scripts/screen-names": ("observation", "github_repositories", "named_endpoint",
+                              "organization_inventory", "screen"),
+    "scripts/markdown-lint": ("check_text", "_check_table"),
+    "scripts/AXP1-guard": ("parse_manifest_text", "manifest_format_violations", "parse_batch_text",
+                           "validate_batch", "parse_review_table", "review_consistency_violations",
+                           "parse_known_names", "retirement_violations", "adoption_violations",
+                           "receipt_attestations", "verify_receipt"),
+}
+
+STATE_WORDS = tuple(sorted({
+    "exact", "no_exact", "potential", "inconclusive", "not_found", "ok", "complete_public",
+    "EXACT_COLLISION", "POTENTIAL_COLLISION", "INCONCLUSIVE", "NO_EXACT_IN_API_SCOPE",
+    "reject", "hold", "recorded",
+    "digest-mismatch", "unreadable", "unattested",
+}))
+
+COMPARE_SWAPS = {
+    ast.Eq: ast.NotEq, ast.NotEq: ast.Eq,
+    ast.Lt: ast.GtE, ast.GtE: ast.Lt,
+    ast.LtE: ast.Gt, ast.Gt: ast.LtE,
+    ast.Is: ast.IsNot, ast.IsNot: ast.Is,
+    ast.In: ast.NotIn, ast.NotIn: ast.In,
+}
+
+
+def iter_sites(tree, functions):
+    """Yield (node, kind, detail, description) mutation sites in deterministic order."""
+    for function in ast.walk(tree):
+        if not (isinstance(function, ast.FunctionDef) and function.name in functions):
+            continue
+        for node in ast.walk(function):
+            if isinstance(node, ast.Compare):
+                for operator in node.ops:
+                    if type(operator) in COMPARE_SWAPS:
+                        yield (node, "compare", operator,
+                               "%s:%d: comparison %s" % (function.name, node.lineno, type(operator).__name__))
+            elif isinstance(node, ast.BoolOp):
+                yield (node, "boolop", None,
+                       "%s:%d: boolean %s" % (function.name, node.lineno, type(node.op).__name__))
+            elif isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.Not):
+                yield (node, "not", None, "%s:%d: negation dropped" % (function.name, node.lineno))
+            elif (isinstance(node, ast.Constant) and isinstance(node.value, str)
+                  and node.value in STATE_WORDS):
+                index = STATE_WORDS.index(node.value)
+                replacement = STATE_WORDS[(index + 1) % len(STATE_WORDS)]
+                yield (node, "string", replacement,
+                       "%s:%d: '%s' -> '%s'" % (function.name, node.lineno, node.value, replacement))
+
+
+def enumerate_mutations(source, functions):
+    """Return the list of mutation descriptions for one source file."""
+    tree = ast.parse(source)
+    return [description for _, _, _, description in iter_sites(tree, functions)]
+
+
+def apply_mutation(source, functions, index):
+    """Return the source mutated at the given site index. Raises IndexError."""
+    tree = ast.parse(source)
+    sites = list(iter_sites(tree, functions))
+    node, kind, detail, _ = sites[index]
+    if kind == "compare":
+        position = node.ops.index(detail)
+        node.ops[position] = COMPARE_SWAPS[type(detail)]()
+    elif kind == "boolop":
+        node.op = ast.Or() if isinstance(node.op, ast.And) else ast.And()
+    elif kind == "not":
+        node.operand = ast.Constant(value=True)
+    elif kind == "string":
+        node.value = detail
+    else:
+        raise IndexError("unknown mutation kind")
+    return ast.unparse(tree)
+
+
+def run_suite(env_var, mutant_path, selector, cwd, timeout):
+    """Run one test selector with the mutated module. Returns the exit code."""
+    environment = dict(os.environ)
+    environment["PYTHONDONTWRITEBYTECODE"] = "1"
+    environment[env_var] = str(mutant_path)
+    try:
+        completed = subprocess.run(
+            [sys.executable, "-m", "unittest", selector, "-q"],
+            cwd=str(cwd), capture_output=True, timeout=timeout, env=environment, text=True,
+        )
+        return completed.returncode
+    except subprocess.TimeoutExpired:
+        return 1
+
+
+def run_targets(targets, min_kill_rate, quiet=False, per_mutant_timeout=15, jobs=None):
+    """Run mutation testing for each target. Returns the exit code."""
+    import concurrent.futures
+
+    if jobs is None:
+        jobs = min(8, os.cpu_count() or 1)
+    overall = 0
+    for script, env_var, selector in targets:
+        source = (ROOT / script).read_text(encoding="utf-8")
+        functions = FUNCTIONS[script]
+        descriptions = enumerate_mutations(source, functions)
+        if not descriptions:
+            print("%s: no mutation sites found" % script)
+            overall = 1
+            continue
+        with tempfile.TemporaryDirectory() as tmp:
+            mutant_dir = Path(tmp)
+            mutant = mutant_dir / "baseline.py"
+            mutant.write_text(source, encoding="utf-8")
+            if run_suite(env_var, mutant, selector, ROOT, per_mutant_timeout) != 0:
+                print("%s: baseline test run failed; aborting" % script)
+                overall = 1
+                continue
+            paths = []
+            for index in range(len(descriptions)):
+                path = mutant_dir / ("mutant-%03d.py" % index)
+                path.write_text(apply_mutation(source, functions, index), encoding="utf-8")
+                paths.append(path)
+            started = time.monotonic()
+            with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as pool:
+                results = list(pool.map(
+                    lambda path: run_suite(env_var, path, selector, ROOT, per_mutant_timeout), paths
+                ))
+            elapsed = time.monotonic() - started
+        killed = sum(1 for code in results if code != 0)
+        survivors = [description for description, code in zip(descriptions, results) if code == 0]
+        rate = killed / len(descriptions)
+        print("%s: %d mutant(s), %d killed, kill rate %.2f in %.1fs"
+              % (script, len(descriptions), killed, rate, elapsed))
+        for survivor in survivors:
+            print("  SURVIVOR: %s" % survivor)
+        if rate < min_kill_rate:
+            print("%s: kill rate %.2f below threshold %.2f" % (script, rate, min_kill_rate))
+            overall = 1
+    return overall
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("-q", "--quiet", action="store_true", help="Print the summary only")
+    parser.add_argument("--min-kill-rate", type=float, default=0.85,
+                        help="Minimum fraction of mutants the tests must kill")
+    parser.add_argument("--list", action="store_true", help="List mutation sites without running")
+    args = parser.parse_args(argv)
+    if args.list:
+        for script, functions in FUNCTIONS.items():
+            descriptions = enumerate_mutations((ROOT / script).read_text(encoding="utf-8"), functions)
+            print("%s: %d mutation site(s)" % (script, len(descriptions)))
+            for description in descriptions:
+                print("  %s" % description)
+        return 0
+    return run_targets(TARGETS, args.min_kill_rate, quiet=args.quiet)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
