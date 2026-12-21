@@ -1,0 +1,13 @@
+# Deterministic line endings keep SHA-256 manifests reproducible across platforms.
+*.md text eol=lf
+*.py text eol=lf
+*.sh text eol=lf
+*.sha256 text eol=lf
+*.yml text eol=lf
+*.json text eol=lf
+*.jsonl text eol=lf
+.gitattributes text eol=lf
+scripts/* text eol=lf
+*.asc -text
+*.sig -text
+*.ots -text
