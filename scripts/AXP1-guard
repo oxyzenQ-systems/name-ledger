@@ -491,6 +491,9 @@ def verify(root, strict=False, allow_dirty=False, header_source=DEFAULT_HEADER_S
         if not quiet:
             print(line)
 
+    def always(line):
+        print(line)
+
     def section(tag, description, violations):
         all_violations.extend(violations)
         report("[%s] %s: %s" % (tag, description, "PASS" if not violations else "FAIL"))
@@ -660,14 +663,14 @@ def verify(root, strict=False, allow_dirty=False, header_source=DEFAULT_HEADER_S
     report("")
     if all_violations:
         for violation in all_violations:
-            report("VIOLATION: %s" % violation)
+            always("VIOLATION: %s" % violation)
     for state in pending_states:
-        report("PENDING: %s" % state)
-    report("SUMMARY: %d violation(s), %d pending state(s)" % (len(all_violations), len(pending_states)))
+        always("PENDING: %s" % state)
+    always("SUMMARY: %d violation(s), %d pending state(s)" % (len(all_violations), len(pending_states)))
     if all_violations:
-        report("FAIL")
+        always("FAIL")
         return 1
-    report("PASS")
+    always("PASS")
     return 0
 
 

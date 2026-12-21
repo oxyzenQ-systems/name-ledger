@@ -1,0 +1,23 @@
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  check-all:
+    name: build.sh check-all -q
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out the full repository history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install OpenTimestamps client
+        run: pip install opentimestamps-client==0.8.0
+      - name: Run every gate
+        run: ./build.sh check-all -q
