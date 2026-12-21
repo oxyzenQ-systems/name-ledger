@@ -4,7 +4,7 @@ Tamper-evident naming provenance ledger with SHA-256 manifests, owner GPG attest
 
 Candidate invented names are screened against public evidence before the owner adopts any of them. Every screening cycle produces classifications and dispositions that are recorded in immutable ledger batches. Each batch is covered by a SHA-256 manifest, the manifest is submitted to OpenTimestamps calendars for Bitcoin anchoring, and the owner attests the batch with a GPG detached signature.
 
-**Current status** — no candidate has been approved for publication. Batch 001 records eight rejections and fourteen holds, plus the owner-declared retirements of names already used. The OpenTimestamps receipt for manifest 001 is Bitcoin-confirmed at block 981085; no batch carries an owner GPG attestation yet, and that attestation remains the final open gate.
+**Current status** — no candidate has been approved for publication. Batch 001 records eight rejections and fourteen holds, plus the owner-declared retirements of names already used. The OpenTimestamps receipt for manifest 001 is Bitcoin-confirmed at block 981085, and the batch carries the owner's GPG detached attestation verified against the pinned fingerprint in `keys/owner-fingerprint.txt`; the provenance chain for batch 001 is complete.
 
 ## Layout
 
