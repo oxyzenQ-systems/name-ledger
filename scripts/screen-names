@@ -1,0 +1,188 @@
+#!/usr/bin/env python3
+"""Collect public exact-name observations from GitHub and package registries."""
+
+import argparse
+import datetime
+import json
+import re
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+
+def utc_now():
+    return datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
+
+
+def fetch(url):
+    request = urllib.request.Request(
+        url, headers={"User-Agent": "name-ledger-research/1.0", "Accept": "application/json"}
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=20) as response:
+            body = json.load(response)
+            return {
+                "url": url,
+                "checked_at_utc": utc_now(),
+                "http_status": response.status,
+                "state": "ok",
+                "body": body,
+                "next": response.headers.get("Link", ""),
+            }
+    except urllib.error.HTTPError as error:
+        return {
+            "url": url,
+            "checked_at_utc": utc_now(),
+            "http_status": error.code,
+            "state": "not_found" if error.code == 404 else "inconclusive",
+            "detail": str(error),
+        }
+    except (OSError, ValueError, urllib.error.URLError) as error:
+        return {
+            "url": url,
+            "checked_at_utc": utc_now(),
+            "state": "inconclusive",
+            "detail": str(error),
+        }
+
+
+def observation(response, state, matches=None, detail=None):
+    result = {key: response[key] for key in ("url", "checked_at_utc", "http_status") if key in response}
+    result["state"] = state
+    if matches is not None:
+        result["matches"] = matches
+    if detail:
+        result["detail"] = detail
+    elif "detail" in response:
+        result["detail"] = response["detail"]
+    return result
+
+
+def github_repositories(name):
+    query = urllib.parse.urlencode({"q": f"{name} in:name", "per_page": 100})
+    response = fetch(f"https://api.github.com/search/repositories?{query}")
+    if response["state"] != "ok":
+        return observation(response, "inconclusive")
+    body = response["body"]
+    if not isinstance(body, dict) or not isinstance(body.get("items"), list):
+        return observation(response, "inconclusive", detail="Unexpected search response")
+    exact = []
+    similar = []
+    for item in body["items"]:
+        if not isinstance(item, dict) or not isinstance(item.get("name"), str):
+            return observation(response, "inconclusive", detail="Unexpected repository entry")
+        entry = {"name": item["name"], "url": item.get("html_url")}
+        (exact if item["name"].casefold() == name.casefold() else similar).append(entry)
+    if exact:
+        return observation(response, "exact", exact + similar)
+    if body.get("incomplete_results") is not False or not isinstance(body.get("total_count"), int):
+        return observation(response, "inconclusive", exact + similar, "Search completeness unknown")
+    if body["total_count"] > len(body["items"]):
+        return observation(response, "inconclusive", exact + similar, "Search results truncated")
+    return observation(response, "potential" if similar else "no_exact", similar)
+
+
+def named_endpoint(name, url, extract):
+    response = fetch(url)
+    if response["state"] == "not_found":
+        return observation(response, "no_exact", [])
+    if response["state"] != "ok":
+        return observation(response, "inconclusive")
+    try:
+        actual, link = extract(response["body"])
+    except (KeyError, TypeError, AttributeError):
+        return observation(response, "inconclusive", detail="Unexpected package or account response")
+    if not isinstance(actual, str) or actual.casefold() != name.casefold():
+        return observation(response, "inconclusive", detail="Returned name differs from requested name")
+    return observation(response, "exact", [{"name": actual, "url": link}])
+
+
+def organization_inventory(org):
+    pages = []
+    names = []
+    for page in range(1, 101):
+        response = fetch(
+            f"https://api.github.com/orgs/{urllib.parse.quote(org, safe='')}/repos?per_page=100&page={page}"
+        )
+        pages.append(observation(response, response["state"]))
+        if response["state"] != "ok" or not isinstance(response.get("body"), list):
+            return {"state": "inconclusive", "pages": pages, "repositories": names}
+        for item in response["body"]:
+            if not isinstance(item, dict) or not isinstance(item.get("name"), str):
+                return {"state": "inconclusive", "pages": pages, "repositories": names}
+            names.append({"name": item["name"], "url": item.get("html_url")})
+        if 'rel="next"' not in response.get("next", ""):
+            return {"state": "complete_public", "pages": pages, "repositories": names}
+    return {"state": "inconclusive", "pages": pages, "repositories": names}
+
+
+def screen(name, inventory):
+    escaped = urllib.parse.quote(name, safe="")
+    sources = {
+        "github_repositories": github_repositories(name),
+        "github_login": named_endpoint(
+            name, f"https://api.github.com/users/{escaped}", lambda body: (body["login"], body.get("html_url"))
+        ),
+        "crates": named_endpoint(
+            name, f"https://crates.io/api/v1/crates/{escaped}",
+            lambda body: (body["crate"]["id"], f"https://crates.io/crates/{body['crate']['id']}")
+        ),
+        "npm": named_endpoint(
+            name, f"https://registry.npmjs.org/{escaped}",
+            lambda body: (body["name"], f"https://www.npmjs.com/package/{escaped}")
+        ),
+        "pypi": named_endpoint(
+            name, f"https://pypi.org/pypi/{escaped}/json",
+            lambda body: (body["info"]["name"], f"https://pypi.org/project/{escaped}/")
+        ),
+    }
+    matches = [item for item in inventory["repositories"] if item["name"].casefold() == name.casefold()]
+    sources["organization_public_repositories"] = {
+        "state": "exact" if matches else "inconclusive" if inventory["state"] != "complete_public" else "no_exact",
+        "matches": matches,
+    }
+    states = {source["state"] for source in sources.values()}
+    classification = (
+        "EXACT_COLLISION" if "exact" in states else
+        "INCONCLUSIVE" if "inconclusive" in states else
+        "POTENTIAL_COLLISION" if "potential" in states else
+        "NO_EXACT_IN_API_SCOPE"
+    )
+    return {"name": name, "api_classification": classification, "sources": sources}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--organization", required=True, help="GitHub organization to inventory publicly")
+    parser.add_argument("--from-screening", type=Path, help="Read candidate rows from the initial screening table")
+    parser.add_argument("--search-delay", type=float, default=7, help="Seconds between candidate searches")
+    parser.add_argument("names", nargs="*")
+    args = parser.parse_args()
+    names = list(args.names)
+    if args.from_screening:
+        names.extend(re.findall(r"^\| ([a-z][a-z0-9-]*) \| [A-Z_]+ —", args.from_screening.read_text(), re.M))
+    if not names or any(not re.fullmatch(r"[a-z][a-z0-9-]*", name) for name in names):
+        parser.error("Supply lowercase candidate names or a screening table")
+    if len(set(names)) != len(names) or args.search_delay < 0:
+        parser.error("Names must be unique and search delay must be nonnegative")
+    started = utc_now()
+    inventory = organization_inventory(args.organization)
+    results = []
+    for index, name in enumerate(names):
+        if index:
+            time.sleep(args.search_delay)
+        results.append(screen(name, inventory))
+    print(json.dumps({
+        "started_at_utc": started,
+        "finished_at_utc": utc_now(),
+        "organization": args.organization,
+        "scope": "Public API observations only. Search results and package records do not establish global availability.",
+        "organization_inventory": inventory,
+        "results": results,
+    }, indent=2, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()

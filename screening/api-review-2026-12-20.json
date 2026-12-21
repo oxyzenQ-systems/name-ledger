@@ -1,0 +1,1295 @@
+{
+  "started_at_utc": "2026-12-20T18:12:47+00:00",
+  "finished_at_utc": "2026-12-20T18:16:00+00:00",
+  "organization": "oxyzenQ-systems",
+  "scope": "Public API observations only. Search results and package records do not establish global availability.",
+  "organization_inventory": {
+    "state": "complete_public",
+    "pages": [
+      {
+        "url": "https://api.github.com/orgs/oxyzenQ-systems/repos?per_page=100&page=1",
+        "checked_at_utc": "2026-12-20T18:12:47+00:00",
+        "http_status": 200,
+        "state": "ok"
+      }
+    ],
+    "repositories": [
+      {
+        "name": "zylaxium",
+        "url": "https://github.com/oxyzenQ-systems/zylaxium"
+      },
+      {
+        "name": "cosmostrix",
+        "url": "https://github.com/oxyzenQ-systems/cosmostrix"
+      },
+      {
+        "name": "zyntralium",
+        "url": "https://github.com/oxyzenQ-systems/zyntralium"
+      },
+      {
+        "name": "zejtron",
+        "url": "https://github.com/oxyzenQ-systems/zejtron"
+      },
+      {
+        "name": "zylaxion",
+        "url": "https://github.com/oxyzenQ-systems/zylaxion"
+      },
+      {
+        "name": "zenictra",
+        "url": "https://github.com/oxyzenQ-systems/zenictra"
+      },
+      {
+        "name": "name-ledger",
+        "url": "https://github.com/oxyzenQ-systems/name-ledger"
+      },
+      {
+        "name": "zyclanium",
+        "url": "https://github.com/oxyzenQ-systems/zyclanium"
+      }
+    ]
+  },
+  "results": [
+    {
+      "name": "zyvoxen",
+      "api_classification": "NO_EXACT_IN_API_SCOPE",
+      "sources": {
+        "github_repositories": {
+          "url": "https://api.github.com/search/repositories?q=zyvoxen+in%3Aname&per_page=100",
+          "checked_at_utc": "2026-12-20T18:12:48+00:00",
+          "http_status": 200,
+          "state": "no_exact",
+          "matches": []
+        },
+        "github_login": {
+          "url": "https://api.github.com/users/zyvoxen",
+          "checked_at_utc": "2026-12-20T18:12:48+00:00",
+          "http_status": 404,
+          "state": "no_exact",
+          "matches": [],
+          "detail": "HTTP Error 404: Not Found"
+        },
+        "crates": {
+          "url": "https://crates.io/api/v1/crates/zyvoxen",
+          "checked_at_utc": "2026-12-20T18:12:49+00:00",
+          "http_status": 404,
+          "state": "no_exact",
+          "matches": [],
+          "detail": "HTTP Error 404: Not Found"
+        },
+        "npm": {
+          "url": "https://registry.npmjs.org/zyvoxen",
+          "checked_at_utc": "2026-12-20T18:12:49+00:00",
+          "http_status": 404,
+          "state": "no_exact",
+          "matches": [],
+          "detail": "HTTP Error 404: Not Found"
+        },
+        "pypi": {
+          "url": "https://pypi.org/pypi/zyvoxen/json",
+          "checked_at_utc": "2026-12-20T18:12:50+00:00",
+          "http_status": 404,
+          "state": "no_exact",
+          "matches": [],
+          "detail": "HTTP Error 404: Not Found"
+        },
+        "organization_public_repositories": {
+          "state": "no_exact",
+          "matches": []
+        }
+      }
+    },
+    {
+      "name": "zlyoxi",
+      "api_classification": "NO_EXACT_IN_API_SCOPE",
+      "sources": {
+        "github_repositories": {
+          "url": "https://api.github.com/search/repositories?q=zlyoxi+in%3Aname&per_page=100",
+          "checked_at_utc": "2026-12-20T18:12:57+00:00",
+          "http_status": 200,
+          "state": "no_exact",
+          "matches": []
+        },
+        "github_login": {
+          "url": "https://api.github.com/users/zlyoxi",
+          "checked_at_utc": "2026-12-20T18:12:57+00:00",
+          "http_status": 404,
+          "state": "no_exact",
+          "matches": [],
+          "detail": "HTTP Error 404: Not Found"
+        },
+        "crates": {
+          "url": "https://crates.io/api/v1/crates/zlyoxi",
+          "checked_at_utc": "2026-12-20T18:12:58+00:00",
+          "http_status": 404,
+          "state": "no_exact",
+          "matches": [],
+          "detail": "HTTP Error 404: Not Found"
+        },
+        "npm": {
+          "url": "https://registry.npmjs.org/zlyoxi",
+          "checked_at_utc": "2026-12-20T18:12:59+00:00",
+          "http_status": 404,
+          "state": "no_exact",
+          "matches": [],
+          "detail": "HTTP Error 404: Not Found"
+        },
+        "pypi": {
+          "url": "https://pypi.org/pypi/zlyoxi/json",
+          "checked_at_utc": "2026-12-20T18:12:59+00:00",
+          "http_status": 404,
+          "state": "no_exact",
+          "matches": [],
+          "detail": "HTTP Error 404: Not Found"
+        },
+        "organization_public_repositories": {
+          "state": "no_exact",
+          "matches": []
+        }
+      }
+    },
+    {
+      "name": "zenvoxa",
+      "api_classification": "NO_EXACT_IN_API_SCOPE",
+      "sources": {
+        "github_repositories": {
+          "url": "https://api.github.com/search/repositories?q=zenvoxa+in%3Aname&per_page=100",
+          "checked_at_utc": "2026-12-20T18:13:07+00:00",
+          "http_status": 200,
+          "state": "no_exact",
+          "matches": []
+        },
+        "github_login": {
+          "url": "https://api.github.com/users/zenvoxa",
+          "checked_at_utc": "2026-12-20T18:13:07+00:00",
+          "http_status": 404,
+          "state": "no_exact",
+          "matches": [],
+          "detail": "HTTP Error 404: Not Found"
+        },
+        "crates": {
+          "url": "https://crates.io/api/v1/crates/zenvoxa",
+          "checked_at_utc": "2026-12-20T18:13:07+00:00",
+          "http_status": 404,
+          "state": "no_exact",
+          "matches": [],
+          "detail": "HTTP Error 404: Not Found"
+        },
+        "npm": {
+          "url": "https://registry.npmjs.org/zenvoxa",
+          "checked_at_utc": "2026-12-20T18:13:08+00:00",
+          "http_status": 404,
+          "state": "no_exact",
+          "matches": [],
+          "detail": "HTTP Error 404: Not Found"
+        },
+        "pypi": {
+          "url": "https://pypi.org/pypi/zenvoxa/json",
+          "checked_at_utc": "2026-12-20T18:13:08+00:00",
+          "http_status": 404,
+          "state": "no_exact",
+          "matches": [],
+          "detail": "HTTP Error 404: Not Found"
+        },
+        "organization_public_repositories": {
+          "state": "no_exact",
+          "matches": []
+        }
+      }
+    },
+    {
+      "name": "zenric",
+      "api_classification": "EXACT_COLLISION",
+      "sources": {
+        "github_repositories": {
+          "url": "https://api.github.com/search/repositories?q=zenric+in%3Aname&per_page=100",
+          "checked_at_utc": "2026-12-20T18:13:16+00:00",
+          "http_status": 200,
+          "state": "potential",
+          "matches": [
+            {
+              "name": "Zenrick17",
+              "url": "https://github.com/Zenrick17/Zenrick17"
+            },
+            {
+              "name": "zenrick031",
+              "url": "https://github.com/zenzen031/zenrick031"
+            },
+            {
+              "name": "zenricklien2018",
+              "url": "https://github.com/zenricklien2018/zenricklien2018"
+            },
+            {
+              "name": "zenrickarcillabsit2a",
+              "url": "https://github.com/dhvsuacc22/zenrickarcillabsit2a"
+            },
+            {
+              "name": "zenrickarcilla",
+              "url": "https://github.com/Elai2597/zenrickarcilla"
+            },
+            {
+              "name": "zenrick",
+              "url": "https://github.com/zenzen031/zenrick"
+            },
+            {
+              "name": "zenricsoft-email",
+              "url": "https://github.com/luizbsantana/zenricsoft-email"
+            },
+            {
+              "name": "zenrick_record",
+              "url": "https://github.com/zenzen031/zenrick_record"
+            },
+            {
+              "name": "Zenrick_CI4",
+              "url": "https://github.com/znrick/Zenrick_CI4"
+            },
+            {
+              "name": "zenrictan.github.io",
+              "url": "https://github.com/zenrictan/zenrictan.github.io"
+            },
+            {
+              "name": "zenricatlasopen",
+              "url": "https://github.com/zenricatlasopen/zenricatlasopen"
+            },
+            {
+              "name": "zenrich-app",
+              "url": "https://github.com/lkjsxc/zenrich-app"
+            },
+            {
+              "name": "Sunvoy-challenge-by-zenric",
+              "url": "https://github.com/Zenric23/Sunvoy-challenge-by-zenric"
+            },
+            {
+              "name": "zenrickstudios.github.io",
+              "url": "https://github.com/zenrickstudios/zenrickstudios.github.io"
+            },
+            {
+              "name": "markdown-previewer",
+              "url": "https://github.com/Zenric-zh/markdown-previewer"
+            },
+            {
+              "name": "my-portfolio",
+              "url": "https://github.com/Zenric-zh/my-portfolio"
+            },
+            {
+              "name": "Pranii-Frontend",
+              "url": "https://github.com/Zenric-Vision/Pranii-Frontend"
+            }
+          ]
+        },
+        "github_login": {
+          "url": "https://api.github.com/users/zenric",
+          "checked_at_utc": "2026-12-20T18:13:17+00:00",
+          "http_status": 200,
+          "state": "exact",
+          "matches": [
+            {
+              "name": "zenric",
+              "url": "https://github.com/zenric"
+            }
+          ]
+        },
+        "crates": {
+          "url": "https://crates.io/api/v1/crates/zenric",
+          "checked_at_utc": "2026-12-20T18:13:17+00:00",
+          "http_status": 404,
+          "state": "no_exact",
+          "matches": [],
+          "detail": "HTTP Error 404: Not Found"
+        },
+        "npm": {
+          "url": "https://registry.npmjs.org/zenric",
+          "checked_at_utc": "2026-12-20T18:13:18+00:00",
+          "http_status": 404,
+          "state": "no_exact",
+          "matches": [],
+          "detail": "HTTP Error 404: Not Found"
+        },
+        "pypi": {
+          "url": "https://pypi.org/pypi/zenric/json",
+          "checked_at_utc": "2026-12-20T18:13:18+00:00",
+          "http_status": 404,
+          "state": "no_exact",
+          "matches": [],
+          "detail": "HTTP Error 404: Not Found"
+        },
+        "organization_public_repositories": {
+          "state": "no_exact",
+          "matches": []
+        }
+      }
+    },
+    {
+      "name": "zexnei",
+      "api_classification": "NO_EXACT_IN_API_SCOPE",
+      "sources": {
+        "github_repositories": {
+          "url": "https://api.github.com/search/repositories?q=zexnei+in%3Aname&per_page=100",
+          "checked_at_utc": "2026-12-20T18:13:25+00:00",
+          "http_status": 200,
+          "state": "no_exact",
+          "matches": []
+        },
+        "github_login": {
+          "url": "https://api.github.com/users/zexnei",
+          "checked_at_utc": "2026-12-20T18:13:26+00:00",
+          "http_status": 404,
+          "state": "no_exact",
+          "matches": [],
+          "detail": "HTTP Error 404: Not Found"
+        },
+        "crates": {
+          "url": "https://crates.io/api/v1/crates/zexnei",
+          "checked_at_utc": "2026-12-20T18:13:26+00:00",
+          "http_status": 404,
+          "state": "no_exact",
+          "matches": [],
+          "detail": "HTTP Error 404: Not Found"
+        },
+        "npm": {
+          "url": "https://registry.npmjs.org/zexnei",
+          "checked_at_utc": "2026-12-20T18:13:26+00:00",
+          "http_status": 404,
+          "state": "no_exact",
+          "matches": [],
+          "detail": "HTTP Error 404: Not Found"
+        },
+        "pypi": {
+          "url": "https://pypi.org/pypi/zexnei/json",
+          "checked_at_utc": "2026-12-20T18:13:27+00:00",
+          "http_status": 404,
+          "state": "no_exact",
+          "matches": [],
+          "detail": "HTTP Error 404: Not Found"
+        },
+        "organization_public_repositories": {
+          "state": "no_exact",
+          "matches": []
+        }
+      }
+    },
+    {
+      "name": "zexoam",
+      "api_classification": "NO_EXACT_IN_API_SCOPE",
+      "sources": {
+        "github_repositories": {
+          "url": "https://api.github.com/search/repositories?q=zexoam+in%3Aname&per_page=100",
+          "checked_at_utc": "2026-12-20T18:13:34+00:00",
+          "http_status": 200,
+          "state": "no_exact",
+          "matches": []
+        },
+        "github_login": {
+          "url": "https://api.github.com/users/zexoam",
+          "checked_at_utc": "2026-12-20T18:13:34+00:00",
+          "http_status": 404,
+          "state": "no_exact",
+          "matches": [],
+          "detail": "HTTP Error 404: Not Found"
+        },
+        "crates": {
+          "url": "https://crates.io/api/v1/crates/zexoam",
+          "checked_at_utc": "2026-12-20T18:13:35+00:00",
+          "http_status": 404,
+          "state": "no_exact",
+          "matches": [],
+          "detail": "HTTP Error 404: Not Found"
+        },
+        "npm": {
+          "url": "https://registry.npmjs.org/zexoam",
+          "checked_at_utc": "2026-12-20T18:13:35+00:00",
+          "http_status": 404,
+          "state": "no_exact",
+          "matches": [],
+          "detail": "HTTP Error 404: Not Found"
+        },
+        "pypi": {
+          "url": "https://pypi.org/pypi/zexoam/json",
+          "checked_at_utc": "2026-12-20T18:13:36+00:00",
+          "http_status": 404,
+          "state": "no_exact",
+          "matches": [],
+          "detail": "HTTP Error 404: Not Found"
+        },
+        "organization_public_repositories": {
+          "state": "no_exact",
+          "matches": []
+        }
+      }
+    },
+    {
+      "name": "zenxec",
+      "api_classification": "EXACT_COLLISION",
+      "sources": {
+        "github_repositories": {
+          "url": "https://api.github.com/search/repositories?q=zenxec+in%3Aname&per_page=100",
+          "checked_at_utc": "2026-12-20T18:13:43+00:00",
+          "http_status": 200,
+          "state": "no_exact",
+          "matches": []
+        },
+        "github_login": {
+          "url": "https://api.github.com/users/zenxec",
+          "checked_at_utc": "2026-12-20T18:13:43+00:00",
+          "http_status": 200,
+          "state": "exact",
+          "matches": [
+            {
+              "name": "zenxec",
+              "url": "https://github.com/zenxec"
+            }
+          ]
+        },
+        "crates": {
+          "url": "https://crates.io/api/v1/crates/zenxec",
+          "checked_at_utc": "2026-12-20T18:13:44+00:00",
+          "http_status": 404,
+          "state": "no_exact",
+          "matches": [],
+          "detail": "HTTP Error 404: Not Found"
+        },
+        "npm": {
+          "url": "https://registry.npmjs.org/zenxec",
+          "checked_at_utc": "2026-12-20T18:13:44+00:00",
+          "http_status": 404,
+          "state": "no_exact",
+          "matches": [],
+          "detail": "HTTP Error 404: Not Found"
+        },
+        "pypi": {
+          "url": "https://pypi.org/pypi/zenxec/json",
+          "checked_at_utc": "2026-12-20T18:13:44+00:00",
+          "http_status": 404,
+          "state": "no_exact",
+          "matches": [],
+          "detail": "HTTP Error 404: Not Found"
+        },
+        "organization_public_repositories": {
+          "state": "no_exact",
+          "matches": []
+        }
+      }
+    },
+    {
+      "name": "zylavo",
+      "api_classification": "NO_EXACT_IN_API_SCOPE",
+      "sources": {
+        "github_repositories": {
+          "url": "https://api.github.com/search/repositories?q=zylavo+in%3Aname&per_page=100",
+          "checked_at_utc": "2026-12-20T18:13:52+00:00",
+          "http_status": 200,
+          "state": "no_exact",
+          "matches": []
+        },
+        "github_login": {
+          "url": "https://api.github.com/users/zylavo",
+          "checked_at_utc": "2026-12-20T18:13:52+00:00",
+          "http_status": 404,
+          "state": "no_exact",
+          "matches": [],
+          "detail": "HTTP Error 404: Not Found"
+        },
+        "crates": {
+          "url": "https://crates.io/api/v1/crates/zylavo",
+          "checked_at_utc": "2026-12-20T18:13:53+00:00",
+          "http_status": 404,
+          "state": "no_exact",
+          "matches": [],
+          "detail": "HTTP Error 404: Not Found"
+        },
+        "npm": {
+          "url": "https://registry.npmjs.org/zylavo",
+          "checked_at_utc": "2026-12-20T18:13:53+00:00",
+          "http_status": 404,
+          "state": "no_exact",
+          "matches": [],
+          "detail": "HTTP Error 404: Not Found"
+        },
+        "pypi": {
+          "url": "https://pypi.org/pypi/zylavo/json",
+          "checked_at_utc": "2026-12-20T18:13:54+00:00",
+          "http_status": 404,
+          "state": "no_exact",
+          "matches": [],
+          "detail": "HTTP Error 404: Not Found"
+        },
+        "organization_public_repositories": {
+          "state": "no_exact",
+          "matches": []
+        }
+      }
+    },
+    {
+      "name": "zenvec",
+      "api_classification": "POTENTIAL_COLLISION",
+      "sources": {
+        "github_repositories": {
+          "url": "https://api.github.com/search/repositories?q=zenvec+in%3Aname&per_page=100",
+          "checked_at_utc": "2026-12-20T18:14:02+00:00",
+          "http_status": 200,
+          "state": "potential",
+          "matches": [
+            {
+              "name": "zenvecha",
+              "url": "https://github.com/oxyzenQ/zenvecha"
+            },
+            {
+              "name": "zenvector269.github.io",
+              "url": "https://github.com/zenvector269/zenvector269.github.io"
+            },
+            {
+              "name": "zenvect-assets",
+              "url": "https://github.com/marazul768/zenvect-assets"
+            },
+            {
+              "name": "ZenVector",
+              "url": "https://github.com/FahedSabellioglu/ZenVector"
+            },
+            {
+              "name": "ZenVec-Inspector-",
+              "url": "https://github.com/Rasul1782000/ZenVec-Inspector-"
+            },
+            {
+              "name": "zenvect-asset",
+              "url": "https://github.com/marazul768/zenvect-asset"
+            },
+            {
+              "name": "ZenVectorProject",
+              "url": "https://github.com/KunchanapalliSatish/ZenVectorProject"
+            }
+          ]
+        },
+        "github_login": {
+          "url": "https://api.github.com/users/zenvec",
+          "checked_at_utc": "2026-12-20T18:14:02+00:00",
+          "http_status": 404,
+          "state": "no_exact",
+          "matches": [],
+          "detail": "HTTP Error 404: Not Found"
+        },
+        "crates": {
+          "url": "https://crates.io/api/v1/crates/zenvec",
+          "checked_at_utc": "2026-12-20T18:14:03+00:00",
+          "http_status": 404,
+          "state": "no_exact",
+          "matches": [],
+          "detail": "HTTP Error 404: Not Found"
+        },
+        "npm": {
+          "url": "https://registry.npmjs.org/zenvec",
+          "checked_at_utc": "2026-12-20T18:14:03+00:00",
+          "http_status": 404,
+          "state": "no_exact",
+          "matches": [],
+          "detail": "HTTP Error 404: Not Found"
+        },
+        "pypi": {
+          "url": "https://pypi.org/pypi/zenvec/json",
+          "checked_at_utc": "2026-12-20T18:14:04+00:00",
+          "http_status": 404,
+          "state": "no_exact",
+          "matches": [],
+          "detail": "HTTP Error 404: Not Found"
+        },
+        "organization_public_repositories": {
+          "state": "no_exact",
+          "matches": []
+        }
+      }
+    },
+    {
+      "name": "zyrec",
+      "api_classification": "EXACT_COLLISION",
+      "sources": {
+        "github_repositories": {
+          "url": "https://api.github.com/search/repositories?q=zyrec+in%3Aname&per_page=100",
+          "checked_at_utc": "2026-12-20T18:14:12+00:00",
+          "http_status": 200,
+          "state": "exact",
+          "matches": [
+            {
+              "name": "ZyRec",
+              "url": "https://github.com/zyostudio/ZyRec"
+            },
+            {
+              "name": "zyrecpp",
+              "url": "https://github.com/dev-joss/zyrecpp"
+            },
+            {
+              "name": "ZyrecaOS",
+              "url": "https://github.com/ranjanlive/ZyrecaOS"
+            },
+            {
+              "name": "Zyrecx",
+              "url": "https://github.com/Zyrecx/Zyrecx"
+            },
+            {
+              "name": "zyrecffi",
+              "url": "https://github.com/dev-joss/zyrecffi"
+            },
+            {
+              "name": "DYljeye",
+              "url": "https://github.com/Zyrec/DYljeye"
+            },
+            {
+              "name": "zyrecast",
+              "url": "https://github.com/zoobab/zyrecast"
+            },
+            {
+              "name": "zyrecorder",
+              "url": "https://github.com/oko256/zyrecorder"
+            },
+            {
+              "name": "ZyreClient",
+              "url": "https://github.com/Anonymous5kr/ZyreClient"
+            },
+            {
+              "name": "zyrec-site",
+              "url": "https://github.com/preetjoshii011-png/zyrec-site"
+            },
+            {
+              "name": "Zyrec-Constructions",
+              "url": "https://github.com/Doubletee13/Zyrec-Constructions"
+            }
+          ]
+        },
+        "github_login": {
+          "url": "https://api.github.com/users/zyrec",
+          "checked_at_utc": "2026-12-20T18:14:12+00:00",
+          "http_status": 200,
+          "state": "exact",
+          "matches": [
+            {
+              "name": "Zyrec",
+              "url": "https://github.com/Zyrec"
+            }
+          ]
+        },
+        "crates": {
+          "url": "https://crates.io/api/v1/crates/zyrec",
+          "checked_at_utc": "2026-12-20T18:14:12+00:00",
+          "http_status": 404,
+          "state": "no_exact",
+          "matches": [],
+          "detail": "HTTP Error 404: Not Found"
+        },
+        "npm": {
+          "url": "https://registry.npmjs.org/zyrec",
+          "checked_at_utc": "2026-12-20T18:14:13+00:00",
+          "http_status": 404,
+          "state": "no_exact",
+          "matches": [],
+          "detail": "HTTP Error 404: Not Found"
+        },
+        "pypi": {
+          "url": "https://pypi.org/pypi/zyrec/json",
+          "checked_at_utc": "2026-12-20T18:14:13+00:00",
+          "http_status": 404,
+          "state": "no_exact",
+          "matches": [],
+          "detail": "HTTP Error 404: Not Found"
+        },
+        "organization_public_repositories": {
+          "state": "no_exact",
+          "matches": []
+        }
+      }
+    },
+    {
+      "name": "zyxenium",
+      "api_classification": "NO_EXACT_IN_API_SCOPE",
+      "sources": {
+        "github_repositories": {
+          "url": "https://api.github.com/search/repositories?q=zyxenium+in%3Aname&per_page=100",
+          "checked_at_utc": "2026-12-20T18:14:20+00:00",
+          "http_status": 200,
+          "state": "no_exact",
+          "matches": []
+        },
+        "github_login": {
+          "url": "https://api.github.com/users/zyxenium",
+          "checked_at_utc": "2026-12-20T18:14:21+00:00",
+          "http_status": 404,
+          "state": "no_exact",
+          "matches": [],
+          "detail": "HTTP Error 404: Not Found"
+        },
+        "crates": {
+          "url": "https://crates.io/api/v1/crates/zyxenium",
+          "checked_at_utc": "2026-12-20T18:14:21+00:00",
+          "http_status": 404,
+          "state": "no_exact",
+          "matches": [],
+          "detail": "HTTP Error 404: Not Found"
+        },
+        "npm": {
+          "url": "https://registry.npmjs.org/zyxenium",
+          "checked_at_utc": "2026-12-20T18:14:21+00:00",
+          "http_status": 404,
+          "state": "no_exact",
+          "matches": [],
+          "detail": "HTTP Error 404: Not Found"
+        },
+        "pypi": {
+          "url": "https://pypi.org/pypi/zyxenium/json",
+          "checked_at_utc": "2026-12-20T18:14:22+00:00",
+          "http_status": 404,
+          "state": "no_exact",
+          "matches": [],
+          "detail": "HTTP Error 404: Not Found"
+        },
+        "organization_public_repositories": {
+          "state": "no_exact",
+          "matches": []
+        }
+      }
+    },
+    {
+      "name": "zystranium",
+      "api_classification": "NO_EXACT_IN_API_SCOPE",
+      "sources": {
+        "github_repositories": {
+          "url": "https://api.github.com/search/repositories?q=zystranium+in%3Aname&per_page=100",
+          "checked_at_utc": "2026-12-20T18:14:29+00:00",
+          "http_status": 200,
+          "state": "no_exact",
+          "matches": []
+        },
+        "github_login": {
+          "url": "https://api.github.com/users/zystranium",
+          "checked_at_utc": "2026-12-20T18:14:29+00:00",
+          "http_status": 404,
+          "state": "no_exact",
+          "matches": [],
+          "detail": "HTTP Error 404: Not Found"
+        },
+        "crates": {
+          "url": "https://crates.io/api/v1/crates/zystranium",
+          "checked_at_utc": "2026-12-20T18:14:30+00:00",
+          "http_status": 404,
+          "state": "no_exact",
+          "matches": [],
+          "detail": "HTTP Error 404: Not Found"
+        },
+        "npm": {
+          "url": "https://registry.npmjs.org/zystranium",
+          "checked_at_utc": "2026-12-20T18:14:30+00:00",
+          "http_status": 404,
+          "state": "no_exact",
+          "matches": [],
+          "detail": "HTTP Error 404: Not Found"
+        },
+        "pypi": {
+          "url": "https://pypi.org/pypi/zystranium/json",
+          "checked_at_utc": "2026-12-20T18:14:31+00:00",
+          "http_status": 404,
+          "state": "no_exact",
+          "matches": [],
+          "detail": "HTTP Error 404: Not Found"
+        },
+        "organization_public_repositories": {
+          "state": "no_exact",
+          "matches": []
+        }
+      }
+    },
+    {
+      "name": "zastranium",
+      "api_classification": "NO_EXACT_IN_API_SCOPE",
+      "sources": {
+        "github_repositories": {
+          "url": "https://api.github.com/search/repositories?q=zastranium+in%3Aname&per_page=100",
+          "checked_at_utc": "2026-12-20T18:14:38+00:00",
+          "http_status": 200,
+          "state": "no_exact",
+          "matches": []
+        },
+        "github_login": {
+          "url": "https://api.github.com/users/zastranium",
+          "checked_at_utc": "2026-12-20T18:14:39+00:00",
+          "http_status": 404,
+          "state": "no_exact",
+          "matches": [],
+          "detail": "HTTP Error 404: Not Found"
+        },
+        "crates": {
+          "url": "https://crates.io/api/v1/crates/zastranium",
+          "checked_at_utc": "2026-12-20T18:14:39+00:00",
+          "http_status": 404,
+          "state": "no_exact",
+          "matches": [],
+          "detail": "HTTP Error 404: Not Found"
+        },
+        "npm": {
+          "url": "https://registry.npmjs.org/zastranium",
+          "checked_at_utc": "2026-12-20T18:14:39+00:00",
+          "http_status": 404,
+          "state": "no_exact",
+          "matches": [],
+          "detail": "HTTP Error 404: Not Found"
+        },
+        "pypi": {
+          "url": "https://pypi.org/pypi/zastranium/json",
+          "checked_at_utc": "2026-12-20T18:14:40+00:00",
+          "http_status": 404,
+          "state": "no_exact",
+          "matches": [],
+          "detail": "HTTP Error 404: Not Found"
+        },
+        "organization_public_repositories": {
+          "state": "no_exact",
+          "matches": []
+        }
+      }
+    },
+    {
+      "name": "zyvesium",
+      "api_classification": "NO_EXACT_IN_API_SCOPE",
+      "sources": {
+        "github_repositories": {
+          "url": "https://api.github.com/search/repositories?q=zyvesium+in%3Aname&per_page=100",
+          "checked_at_utc": "2026-12-20T18:14:47+00:00",
+          "http_status": 200,
+          "state": "no_exact",
+          "matches": []
+        },
+        "github_login": {
+          "url": "https://api.github.com/users/zyvesium",
+          "checked_at_utc": "2026-12-20T18:14:47+00:00",
+          "http_status": 404,
+          "state": "no_exact",
+          "matches": [],
+          "detail": "HTTP Error 404: Not Found"
+        },
+        "crates": {
+          "url": "https://crates.io/api/v1/crates/zyvesium",
+          "checked_at_utc": "2026-12-20T18:14:48+00:00",
+          "http_status": 404,
+          "state": "no_exact",
+          "matches": [],
+          "detail": "HTTP Error 404: Not Found"
+        },
+        "npm": {
+          "url": "https://registry.npmjs.org/zyvesium",
+          "checked_at_utc": "2026-12-20T18:14:48+00:00",
+          "http_status": 404,
+          "state": "no_exact",
+          "matches": [],
+          "detail": "HTTP Error 404: Not Found"
+        },
+        "pypi": {
+          "url": "https://pypi.org/pypi/zyvesium/json",
+          "checked_at_utc": "2026-12-20T18:14:48+00:00",
+          "http_status": 404,
+          "state": "no_exact",
+          "matches": [],
+          "detail": "HTTP Error 404: Not Found"
+        },
+        "organization_public_repositories": {
+          "state": "no_exact",
+          "matches": []
+        }
+      }
+    },
+    {
+      "name": "zybladeium",
+      "api_classification": "NO_EXACT_IN_API_SCOPE",
+      "sources": {
+        "github_repositories": {
+          "url": "https://api.github.com/search/repositories?q=zybladeium+in%3Aname&per_page=100",
+          "checked_at_utc": "2026-12-20T18:14:56+00:00",
+          "http_status": 200,
+          "state": "no_exact",
+          "matches": []
+        },
+        "github_login": {
+          "url": "https://api.github.com/users/zybladeium",
+          "checked_at_utc": "2026-12-20T18:14:56+00:00",
+          "http_status": 404,
+          "state": "no_exact",
+          "matches": [],
+          "detail": "HTTP Error 404: Not Found"
+        },
+        "crates": {
+          "url": "https://crates.io/api/v1/crates/zybladeium",
+          "checked_at_utc": "2026-12-20T18:14:56+00:00",
+          "http_status": 404,
+          "state": "no_exact",
+          "matches": [],
+          "detail": "HTTP Error 404: Not Found"
+        },
+        "npm": {
+          "url": "https://registry.npmjs.org/zybladeium",
+          "checked_at_utc": "2026-12-20T18:14:57+00:00",
+          "http_status": 404,
+          "state": "no_exact",
+          "matches": [],
+          "detail": "HTTP Error 404: Not Found"
+        },
+        "pypi": {
+          "url": "https://pypi.org/pypi/zybladeium/json",
+          "checked_at_utc": "2026-12-20T18:14:57+00:00",
+          "http_status": 404,
+          "state": "no_exact",
+          "matches": [],
+          "detail": "HTTP Error 404: Not Found"
+        },
+        "organization_public_repositories": {
+          "state": "no_exact",
+          "matches": []
+        }
+      }
+    },
+    {
+      "name": "zynker",
+      "api_classification": "EXACT_COLLISION",
+      "sources": {
+        "github_repositories": {
+          "url": "https://api.github.com/search/repositories?q=zynker+in%3Aname&per_page=100",
+          "checked_at_utc": "2026-12-20T18:15:05+00:00",
+          "http_status": 200,
+          "state": "potential",
+          "matches": [
+            {
+              "name": "-ZYNKER-",
+              "url": "https://github.com/lollo2014fsd/-ZYNKER-"
+            }
+          ]
+        },
+        "github_login": {
+          "url": "https://api.github.com/users/zynker",
+          "checked_at_utc": "2026-12-20T18:15:05+00:00",
+          "http_status": 200,
+          "state": "exact",
+          "matches": [
+            {
+              "name": "zynker",
+              "url": "https://github.com/zynker"
+            }
+          ]
+        },
+        "crates": {
+          "url": "https://crates.io/api/v1/crates/zynker",
+          "checked_at_utc": "2026-12-20T18:15:05+00:00",
+          "http_status": 404,
+          "state": "no_exact",
+          "matches": [],
+          "detail": "HTTP Error 404: Not Found"
+        },
+        "npm": {
+          "url": "https://registry.npmjs.org/zynker",
+          "checked_at_utc": "2026-12-20T18:15:06+00:00",
+          "http_status": 404,
+          "state": "no_exact",
+          "matches": [],
+          "detail": "HTTP Error 404: Not Found"
+        },
+        "pypi": {
+          "url": "https://pypi.org/pypi/zynker/json",
+          "checked_at_utc": "2026-12-20T18:15:06+00:00",
+          "http_status": 404,
+          "state": "no_exact",
+          "matches": [],
+          "detail": "HTTP Error 404: Not Found"
+        },
+        "organization_public_repositories": {
+          "state": "no_exact",
+          "matches": []
+        }
+      }
+    },
+    {
+      "name": "zylosium",
+      "api_classification": "NO_EXACT_IN_API_SCOPE",
+      "sources": {
+        "github_repositories": {
+          "url": "https://api.github.com/search/repositories?q=zylosium+in%3Aname&per_page=100",
+          "checked_at_utc": "2026-12-20T18:15:14+00:00",
+          "http_status": 200,
+          "state": "no_exact",
+          "matches": []
+        },
+        "github_login": {
+          "url": "https://api.github.com/users/zylosium",
+          "checked_at_utc": "2026-12-20T18:15:14+00:00",
+          "http_status": 404,
+          "state": "no_exact",
+          "matches": [],
+          "detail": "HTTP Error 404: Not Found"
+        },
+        "crates": {
+          "url": "https://crates.io/api/v1/crates/zylosium",
+          "checked_at_utc": "2026-12-20T18:15:15+00:00",
+          "http_status": 404,
+          "state": "no_exact",
+          "matches": [],
+          "detail": "HTTP Error 404: Not Found"
+        },
+        "npm": {
+          "url": "https://registry.npmjs.org/zylosium",
+          "checked_at_utc": "2026-12-20T18:15:15+00:00",
+          "http_status": 404,
+          "state": "no_exact",
+          "matches": [],
+          "detail": "HTTP Error 404: Not Found"
+        },
+        "pypi": {
+          "url": "https://pypi.org/pypi/zylosium/json",
+          "checked_at_utc": "2026-12-20T18:15:16+00:00",
+          "http_status": 404,
+          "state": "no_exact",
+          "matches": [],
+          "detail": "HTTP Error 404: Not Found"
+        },
+        "organization_public_repositories": {
+          "state": "no_exact",
+          "matches": []
+        }
+      }
+    },
+    {
+      "name": "zyphozen",
+      "api_classification": "NO_EXACT_IN_API_SCOPE",
+      "sources": {
+        "github_repositories": {
+          "url": "https://api.github.com/search/repositories?q=zyphozen+in%3Aname&per_page=100",
+          "checked_at_utc": "2026-12-20T18:15:23+00:00",
+          "http_status": 200,
+          "state": "no_exact",
+          "matches": []
+        },
+        "github_login": {
+          "url": "https://api.github.com/users/zyphozen",
+          "checked_at_utc": "2026-12-20T18:15:23+00:00",
+          "http_status": 404,
+          "state": "no_exact",
+          "matches": [],
+          "detail": "HTTP Error 404: Not Found"
+        },
+        "crates": {
+          "url": "https://crates.io/api/v1/crates/zyphozen",
+          "checked_at_utc": "2026-12-20T18:15:24+00:00",
+          "http_status": 404,
+          "state": "no_exact",
+          "matches": [],
+          "detail": "HTTP Error 404: Not Found"
+        },
+        "npm": {
+          "url": "https://registry.npmjs.org/zyphozen",
+          "checked_at_utc": "2026-12-20T18:15:24+00:00",
+          "http_status": 404,
+          "state": "no_exact",
+          "matches": [],
+          "detail": "HTTP Error 404: Not Found"
+        },
+        "pypi": {
+          "url": "https://pypi.org/pypi/zyphozen/json",
+          "checked_at_utc": "2026-12-20T18:15:25+00:00",
+          "http_status": 404,
+          "state": "no_exact",
+          "matches": [],
+          "detail": "HTTP Error 404: Not Found"
+        },
+        "organization_public_repositories": {
+          "state": "no_exact",
+          "matches": []
+        }
+      }
+    },
+    {
+      "name": "zenclyastals",
+      "api_classification": "NO_EXACT_IN_API_SCOPE",
+      "sources": {
+        "github_repositories": {
+          "url": "https://api.github.com/search/repositories?q=zenclyastals+in%3Aname&per_page=100",
+          "checked_at_utc": "2026-12-20T18:15:32+00:00",
+          "http_status": 200,
+          "state": "no_exact",
+          "matches": []
+        },
+        "github_login": {
+          "url": "https://api.github.com/users/zenclyastals",
+          "checked_at_utc": "2026-12-20T18:15:32+00:00",
+          "http_status": 404,
+          "state": "no_exact",
+          "matches": [],
+          "detail": "HTTP Error 404: Not Found"
+        },
+        "crates": {
+          "url": "https://crates.io/api/v1/crates/zenclyastals",
+          "checked_at_utc": "2026-12-20T18:15:33+00:00",
+          "http_status": 404,
+          "state": "no_exact",
+          "matches": [],
+          "detail": "HTTP Error 404: Not Found"
+        },
+        "npm": {
+          "url": "https://registry.npmjs.org/zenclyastals",
+          "checked_at_utc": "2026-12-20T18:15:33+00:00",
+          "http_status": 404,
+          "state": "no_exact",
+          "matches": [],
+          "detail": "HTTP Error 404: Not Found"
+        },
+        "pypi": {
+          "url": "https://pypi.org/pypi/zenclyastals/json",
+          "checked_at_utc": "2026-12-20T18:15:33+00:00",
+          "http_status": 404,
+          "state": "no_exact",
+          "matches": [],
+          "detail": "HTTP Error 404: Not Found"
+        },
+        "organization_public_repositories": {
+          "state": "no_exact",
+          "matches": []
+        }
+      }
+    },
+    {
+      "name": "zynterlaxium",
+      "api_classification": "NO_EXACT_IN_API_SCOPE",
+      "sources": {
+        "github_repositories": {
+          "url": "https://api.github.com/search/repositories?q=zynterlaxium+in%3Aname&per_page=100",
+          "checked_at_utc": "2026-12-20T18:15:41+00:00",
+          "http_status": 200,
+          "state": "no_exact",
+          "matches": []
+        },
+        "github_login": {
+          "url": "https://api.github.com/users/zynterlaxium",
+          "checked_at_utc": "2026-12-20T18:15:41+00:00",
+          "http_status": 404,
+          "state": "no_exact",
+          "matches": [],
+          "detail": "HTTP Error 404: Not Found"
+        },
+        "crates": {
+          "url": "https://crates.io/api/v1/crates/zynterlaxium",
+          "checked_at_utc": "2026-12-20T18:15:41+00:00",
+          "http_status": 404,
+          "state": "no_exact",
+          "matches": [],
+          "detail": "HTTP Error 404: Not Found"
+        },
+        "npm": {
+          "url": "https://registry.npmjs.org/zynterlaxium",
+          "checked_at_utc": "2026-12-20T18:15:42+00:00",
+          "http_status": 404,
+          "state": "no_exact",
+          "matches": [],
+          "detail": "HTTP Error 404: Not Found"
+        },
+        "pypi": {
+          "url": "https://pypi.org/pypi/zynterlaxium/json",
+          "checked_at_utc": "2026-12-20T18:15:42+00:00",
+          "http_status": 404,
+          "state": "no_exact",
+          "matches": [],
+          "detail": "HTTP Error 404: Not Found"
+        },
+        "organization_public_repositories": {
+          "state": "no_exact",
+          "matches": []
+        }
+      }
+    },
+    {
+      "name": "zyrnethor",
+      "api_classification": "NO_EXACT_IN_API_SCOPE",
+      "sources": {
+        "github_repositories": {
+          "url": "https://api.github.com/search/repositories?q=zyrnethor+in%3Aname&per_page=100",
+          "checked_at_utc": "2026-12-20T18:15:50+00:00",
+          "http_status": 200,
+          "state": "no_exact",
+          "matches": []
+        },
+        "github_login": {
+          "url": "https://api.github.com/users/zyrnethor",
+          "checked_at_utc": "2026-12-20T18:15:50+00:00",
+          "http_status": 404,
+          "state": "no_exact",
+          "matches": [],
+          "detail": "HTTP Error 404: Not Found"
+        },
+        "crates": {
+          "url": "https://crates.io/api/v1/crates/zyrnethor",
+          "checked_at_utc": "2026-12-20T18:15:50+00:00",
+          "http_status": 404,
+          "state": "no_exact",
+          "matches": [],
+          "detail": "HTTP Error 404: Not Found"
+        },
+        "npm": {
+          "url": "https://registry.npmjs.org/zyrnethor",
+          "checked_at_utc": "2026-12-20T18:15:51+00:00",
+          "http_status": 404,
+          "state": "no_exact",
+          "matches": [],
+          "detail": "HTTP Error 404: Not Found"
+        },
+        "pypi": {
+          "url": "https://pypi.org/pypi/zyrnethor/json",
+          "checked_at_utc": "2026-12-20T18:15:51+00:00",
+          "http_status": 404,
+          "state": "no_exact",
+          "matches": [],
+          "detail": "HTTP Error 404: Not Found"
+        },
+        "organization_public_repositories": {
+          "state": "no_exact",
+          "matches": []
+        }
+      }
+    },
+    {
+      "name": "zyclavium",
+      "api_classification": "NO_EXACT_IN_API_SCOPE",
+      "sources": {
+        "github_repositories": {
+          "url": "https://api.github.com/search/repositories?q=zyclavium+in%3Aname&per_page=100",
+          "checked_at_utc": "2026-12-20T18:15:59+00:00",
+          "http_status": 200,
+          "state": "no_exact",
+          "matches": []
+        },
+        "github_login": {
+          "url": "https://api.github.com/users/zyclavium",
+          "checked_at_utc": "2026-12-20T18:15:59+00:00",
+          "http_status": 404,
+          "state": "no_exact",
+          "matches": [],
+          "detail": "HTTP Error 404: Not Found"
+        },
+        "crates": {
+          "url": "https://crates.io/api/v1/crates/zyclavium",
+          "checked_at_utc": "2026-12-20T18:15:59+00:00",
+          "http_status": 404,
+          "state": "no_exact",
+          "matches": [],
+          "detail": "HTTP Error 404: Not Found"
+        },
+        "npm": {
+          "url": "https://registry.npmjs.org/zyclavium",
+          "checked_at_utc": "2026-12-20T18:16:00+00:00",
+          "http_status": 404,
+          "state": "no_exact",
+          "matches": [],
+          "detail": "HTTP Error 404: Not Found"
+        },
+        "pypi": {
+          "url": "https://pypi.org/pypi/zyclavium/json",
+          "checked_at_utc": "2026-12-20T18:16:00+00:00",
+          "http_status": 404,
+          "state": "no_exact",
+          "matches": [],
+          "detail": "HTTP Error 404: Not Found"
+        },
+        "organization_public_repositories": {
+          "state": "no_exact",
+          "matches": []
+        }
+      }
+    }
+  ]
+}
