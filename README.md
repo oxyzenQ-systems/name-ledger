@@ -1,10 +1,10 @@
 # name-ledger
 
-Append-only naming provenance ledger with signed Git history and Bitcoin-anchored timestamp evidence.
+Tamper-evident naming provenance ledger with SHA-256 manifests, owner GPG attestations, and OpenTimestamps evidence.
 
-Candidate invented names are screened against public evidence before the owner adopts any of them. Every screening cycle produces classifications and dispositions that are recorded in immutable ledger batches. Each batch is covered by a SHA-256 manifest, the manifest is anchored to the Bitcoin blockchain through OpenTimestamps, and the owner attests the batch with a GPG detached signature.
+Candidate invented names are screened against public evidence before the owner adopts any of them. Every screening cycle produces classifications and dispositions that are recorded in immutable ledger batches. Each batch is covered by a SHA-256 manifest, the manifest is submitted to OpenTimestamps calendars for Bitcoin anchoring, and the owner attests the batch with a GPG detached signature.
 
-**Current status** — no candidate has been approved for publication. Batch 001 records eight rejections and fourteen holds, plus the owner-declared retirements of names already used.
+**Current status** — no candidate has been approved for publication. Batch 001 records eight rejections and fourteen holds, plus the owner-declared retirements of names already used. No batch carries an owner GPG attestation yet, and the OpenTimestamps receipt for manifest 001 is still pending Bitcoin confirmation.
 
 ## Layout
 
@@ -34,5 +34,6 @@ Read [docs/operations.md](docs/operations.md) for the full runbook, [docs/axp1.m
 - Each batch records the SHA-256 of the previous batch, forming a hash chain rooted in the first batch.
 - Each manifest is OpenTimestamps-stamped. Upgraded receipts are checked against the Merkle root reported by the configured public block explorer; pending receipts are reported as pending and never claimed as confirmed. Independent full-chain proof-of-work validation is out of scope; see the AXP1 trust boundaries.
 - The owner's GPG detached signature is the final attestation step. The guard only accepts signatures whose primary key fingerprint equals the pinned value in `keys/owner-fingerprint.txt`. The agent never holds the owner private key, and commit `Signed-off-by` trailers are developer sign-offs, not cryptographic signatures.
+- The pinned fingerprint and the public key are not part of the batch 001 manifest, which predates them; the append-only history checks protect them today, and they enter the Bitcoin-anchored provenance from the first manifest that covers `keys/` (batch 002 onward).
 
 The ledger does not claim global name availability, trademark clearance, or legal rights. It records what the recorded evidence showed at the recorded times.
