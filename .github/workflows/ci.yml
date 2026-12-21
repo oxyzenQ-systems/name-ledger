@@ -10,9 +10,12 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Check out the full repository history
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git -c "http.https://github.com/.extraheader=Authorization: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" \
+            clone --quiet "https://github.com/${GITHUB_REPOSITORY}.git" .
+          git checkout --quiet "$GITHUB_SHA"
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
